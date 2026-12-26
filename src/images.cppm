@@ -13,22 +13,24 @@ import std;
 import leaf.links;
 
 export namespace leaf {
+constexpr qint64 maxImageBytes = 64 * 1024 * 1024;
+
+QImage decodeImage(QImageReader& input, int maxEdge = 0) {
+    input.setAutoTransform(true);
+    auto size = input.size();
+    if (size.isEmpty() || qint64(size.width()) * size.height() > 64000000) return {};
+    if (maxEdge && (size.width() > maxEdge || size.height() > maxEdge))
+        input.setScaledSize(size.scaled(maxEdge, maxEdge, Qt::KeepAspectRatio).expandedTo({1, 1}));
+    return input.read();
+}
+
 class Pictures {
-    static constexpr qint64 maxBytes = 64 * 1024 * 1024;
     QCache<QString, QImage> cache{32768};
     QSet<QString> pending;
     QHash<QString, QImage> visible;
     QSet<QString> painted;
     std::unique_ptr<QNetworkAccessManager> network;
 
-    static QImage decode(QImageReader& input) {
-        input.setAutoTransform(true);
-        auto size = input.size();
-        if (size.isEmpty() || qint64(size.width()) * size.height() > 64000000) return {};
-        if (size.width() > 1800 || size.height() > 1800)
-            input.setScaledSize(size.scaled(1800, 1800, Qt::KeepAspectRatio).expandedTo({1, 1}));
-        return input.read();
-    }
     void store(const QString& src, const QImage& image) {
         cache.insert(src, new QImage(image), 1 + image.sizeInBytes() / 1024);
     }
@@ -60,9 +62,9 @@ public:
         if (path.isEmpty()) return {};
         QFileInfo info(path);
         QImage image;
-        if (info.isFile() && info.size() <= maxBytes) {
+        if (info.isFile() && info.size() <= maxImageBytes) {
             QImageReader input(path);
-            image = decode(input);
+            image = decodeImage(input, 1800);
         }
         store(src, image);
         return image;
@@ -99,23 +101,23 @@ public:
         deadline->setSingleShot(true);
         QObject::connect(deadline, &QTimer::timeout, reply, &QNetworkReply::abort);
         deadline->start(15000);
-        reply->setReadBufferSize(maxBytes + 1);
+        reply->setReadBufferSize(maxImageBytes + 1);
         QObject::connect(reply, &QNetworkReply::metaDataChanged, reply, [reply] {
-            if (reply->header(QNetworkRequest::ContentLengthHeader).toLongLong() > maxBytes)
+            if (reply->header(QNetworkRequest::ContentLengthHeader).toLongLong() > maxImageBytes)
                 reply->abort();
         });
         QObject::connect(reply, &QNetworkReply::readyRead, reply, [reply] {
-            if (reply->bytesAvailable() > maxBytes) reply->abort();
+            if (reply->bytesAvailable() > maxImageBytes) reply->abort();
         });
         QObject::connect(reply, &QNetworkReply::finished, network.get(), [this, reply, src, repaint] {
             pending.remove(src);
             QImage image;
-            if (reply->error() == QNetworkReply::NoError && reply->bytesAvailable() <= maxBytes) {
+            if (reply->error() == QNetworkReply::NoError && reply->bytesAvailable() <= maxImageBytes) {
                 auto bytes = reply->readAll();
                 QBuffer buffer(&bytes);
                 buffer.open(QIODevice::ReadOnly);
                 QImageReader input(&buffer);
-                image = decode(input);
+                image = decodeImage(input, 1800);
             }
             reply->deleteLater();
             store(src, image);

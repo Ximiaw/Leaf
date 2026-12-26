@@ -3,6 +3,7 @@ module;
 #include <QApplication>
 #include <QCache>
 #include <QClipboard>
+#include <QFileInfo>
 #include <QFontDatabase>
 #include <QMouseEvent>
 #include <QPainter>
@@ -39,8 +40,9 @@ class Reader final : public QAbstractScrollArea {
         QRect box;
     };
     struct Target {
+        enum Action { Follow, Load, View };
         QString url;
-        bool loadImage = false;
+        Action action = Follow;
         bool operator==(const Target&) const = default;
     };
     QList<Block> blocks;
@@ -334,8 +336,10 @@ class Reader final : public QAbstractScrollArea {
             if (!run.layout) {
                 if (target && run.rect.contains(x, y)) {
                     const auto& span = b.spans[run.image];
-                    if (!webUrl(QUrl(span.src)) || pictures.loaded(span.src)) target->url = span.url;
-                    else if (!pictures.enabled() || pictures.failed(span.src)) *target = {span.src, true};
+                    if (webUrl(QUrl(span.src)) && !pictures.loaded(span.src)) {
+                        if (!pictures.enabled() || pictures.failed(span.src)) *target = {span.src, Target::Load};
+                    } else if (span.flags & Link) target->url = span.url;
+                    else *target = {span.src, Target::View};
                 }
                 offset = run.start + (y > run.rect.bottom());
                 if (y <= run.rect.bottom()) break;
@@ -382,10 +386,20 @@ class Reader final : public QAbstractScrollArea {
         updateRange();
         verticalScrollBar()->setValue(y - inset);
     }
-    void follow(const QString& link) {
-        QUrl url(link);
-        if (link.startsWith('#')) goToAnchor(url.fragment(QUrl::FullyDecoded));
-        else if (!openLink(url, folder, QCoreApplication::applicationFilePath()))
+    void follow(const Target& target) {
+        if (target.action == Target::Load) {
+            pictures.enable(target.url);
+            viewport()->update();
+            return;
+        }
+        QUrl url(target.url);
+        auto reader = QCoreApplication::applicationFilePath();
+        if (target.action == Target::View) {
+            bool ok = webUrl(url) ? openCachedImage(pictures.get(target.url, folder), reader)
+                                  : openImage(QFileInfo(localPath(url, folder)), reader);
+            if (!ok) QToolTip::showText(QCursor::pos(), "无法打开此图片", viewport());
+        } else if (target.url.startsWith('#')) goToAnchor(url.fragment(QUrl::FullyDecoded));
+        else if (!openLink(url, folder, reader))
             QToolTip::showText(QCursor::pos(), "无法打开此链接", viewport());
     }
 
@@ -445,12 +459,7 @@ protected:
         if (e->button() == Qt::LeftButton && !pressed.url.isEmpty() && caret == anchor) {
             Target target;
             hit(e->pos(), &target);
-            if (target == pressed) {
-                if (target.loadImage) {
-                    pictures.enable(target.url);
-                    viewport()->update();
-                } else follow(target.url);
-            }
+            if (target == pressed) follow(target);
         }
         pressed = {};
     }

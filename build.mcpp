@@ -61,7 +61,8 @@ int main() {
             "platforminputcontexts/libfcitx5platforminputcontextplugin.so",
             "platforminputcontexts/libcomposeplatforminputcontextplugin.so",
             "imageformats/libqgif.so", "imageformats/libqjpeg.so", "imageformats/libqsvg.so",
-            "imageformats/libqwebp.so", "tls/libqopensslbackend.so"}) {
+            "imageformats/libqwebp.so", "imageformats/libqtiff.so", "imageformats/libqico.so",
+            "imageformats/libqavif.so", "imageformats/libqheif.so", "tls/libqopensslbackend.so"}) {
         auto path = plugins / file;
         auto to = std::filesystem::path("plugins") / path.parent_path().filename();
         if (std::filesystem::exists(path)) mcpp::deploy(path.c_str(), to.c_str());
