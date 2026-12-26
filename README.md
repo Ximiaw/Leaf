@@ -6,7 +6,7 @@ Leaf 是一款轻量的原生 Markdown 阅读器和源码编辑器。每个窗�
 
 ## 下载与运行
 
-当前源码版本为 **0.3.0**。要使用图片查看、网络图片和独立进程跳转，请按[构建说明](#从源码构建)生成新版。下方下载链接仍指向已发布的 0.1.0。
+当前源码版本为 **0.3.1**。要使用实时主题切换、图片查看和独立进程跳转，请按[构建说明](#从源码构建)生成新版。下方下载链接仍指向已发布的 0.1.0。
 
 [v0.1.0](https://github.com/Ximiaw/Leaf/releases/tag/v0.1.0) 提供两种 Linux x86-64 版本，都可以离线使用，无需安装编译器或 mcpp。
 
@@ -61,6 +61,8 @@ cd leaf-0.1.0-x86_64-unknown-linux-gnu
 
 右键菜单和窗口右下角的菜单都可切换主题、行号和状态栏。点击左下角切换阅读与编辑，点击字号恢复默认大小。专注模式保留窗口边框，全屏模式会隐藏标题栏。Leaf 只在系统用户配置目录中保存窗口位置、主题、字号等偏好。
 
+在 **显示** 菜单中选择 **跟随系统**、**浅色** 或 **深色**，所有已打开的文档窗口都会更新，无需重启。跟随系统时，Leaf 优先读取 Linux 桌面门户的颜色偏好，并在桌面切换深浅色时自动更新。门户不可用或没有指定偏好时，使用 Qt 的主题提示和调色板。手动选择浅色或深色后，桌面主题变化不会覆盖该选择。
+
 ## 快捷键
 
 | 操作 | 键位 |
@@ -109,7 +111,7 @@ Leaf 直接编辑 UTF-8 原文，保留 BOM、空格、空行、YAML Front Matte
 
 项目使用 C++23 Modules 和 `import std`，由 [mcpp](https://github.com/mcpp-community/mcpp) 构建。已验证的环境为 mcpp 2026.12.24.1、LLVM 23.1.3 和 Qt Widgets 6.8.2。当前[构建脚本](build.mcpp) 面向 Linux ELF。
 
-在 Debian 上准备 `qt6-base-dev`（含 Qt Widgets 和 Qt Network）、`qmake6`、`pkg-config` 和 `binutils`，确保 `mcpp` 已在 `PATH` 中。HTTPS 图片需要 Qt 的 OpenSSL 插件、OpenSSL 运行库和系统 CA 证书，外部链接需要 `xdg-utils`。从仓库根目录运行以下命令。
+在 Debian 上准备 `qt6-base-dev`（含 Qt Widgets、Qt Network 和 Qt D-Bus）、`qmake6`、`pkg-config` 和 `binutils`，确保 `mcpp` 已在 `PATH` 中。主题测试使用 `dbus-daemon` 创建隔离会话。HTTPS 图片需要 Qt 的 OpenSSL 插件、OpenSSL 运行库和系统 CA 证书，外部链接需要 `xdg-utils`。从仓库根目录运行以下命令。
 
 ```sh
 mcpp build

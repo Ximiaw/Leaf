@@ -1,5 +1,6 @@
 module;
 #include "editor.hpp"
+#include "theme.hpp"
 #include <QApplication>
 #include <QClipboard>
 #include <QDir>
@@ -14,7 +15,6 @@ module;
 #include <QSettings>
 #include <QShortcut>
 #include <QStackedWidget>
-#include <QStyleHints>
 #include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -42,7 +42,7 @@ class Window final : public QWidget {
     QLabel* feedback = new QLabel;
     QLabel* position = new QLabel;
     QToolButton *mode, *more, *zoom, *replaceOne, *replaceAll;
-    int theme = settings.value("theme", 0).toInt();
+    Theme theme{settings};
     int pixels = qBound(12, settings.value("pixels", 19).toInt(), 36);
     bool numbers = settings.value("numbers", false).toBool();
     bool showStatus = settings.value("status", true).toBool();
@@ -87,7 +87,7 @@ class Window final : public QWidget {
         zoom->setText(QString::number(read ? pixels : pixels-2) + " px");
     }
     void appearance() {
-        bool night = theme == 2 || (!theme && qApp->styleHints()->colorScheme() == Qt::ColorScheme::Dark);
+        bool night = theme.dark();
         QColor paper(night ? "#1c211f" : "#fcfbf8"), ink(night ? "#dedfda" : "#272e2b");
         QColor soft(night ? "#a0b1a8" : "#67776e"), accent(night ? "#82c9ac" : "#28705c");
         QColor line(night ? "#323c36" : "#e7e9e4"), shade(night ? "#2c3731" : "#ebefe9");
@@ -97,10 +97,6 @@ class Window final : public QWidget {
         p.setColor(QPalette::PlaceholderText, soft);
         p.setColor(QPalette::Highlight, night ? QColor("#365948") : QColor("#cbe3d6"));
         p.setColor(QPalette::HighlightedText, ink);
-        setPalette(p);
-        setAutoFillBackground(true);
-        editor->setPalette(p);
-        reader->setPalette(p);
         setStyleSheet(QString(
             "QWidget#status{border-top:1px solid %1;}"
             "QWidget#search,QWidget#conflict{border-bottom:1px solid %1;}"
@@ -120,6 +116,16 @@ class Window final : public QWidget {
             "QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical{background:none;}")
             .arg(line.name(),soft.name(),shade.name(),accent.name(),paper.name(),ink.name(),
                  night ? "#46534d" : "#cdd5cd"));
+        // Replacing a Qt style sheet restores the previous widget palettes.
+        // Apply the new colors after that step, including both viewports.
+        setPalette(p);
+        setAutoFillBackground(true);
+        for (QAbstractScrollArea* area : {static_cast<QAbstractScrollArea*>(editor), static_cast<QAbstractScrollArea*>(reader)}) {
+            area->setPalette(p);
+            area->viewport()->setPalette(p);
+        }
+        query->setPalette(p);
+        replacement->setPalette(p);
         reader->styleReader(night, pixels);
         editor->styleEditor(night, pixels-2, numbers);
         updateStatus();
@@ -310,7 +316,7 @@ class Window final : public QWidget {
         };
         QStringList themes = {"跟随系统", "浅色", "深色"};
         for (int i = 0; i < themes.size(); ++i)
-            toggle(themes[i], i == theme, [this,i] { theme = i; settings.setValue("theme", i); appearance(); });
+            toggle(themes[i], i == theme.selected(), [this,i] { theme.select(i); });
         view->addSeparator();
         toggle("显示行号", numbers, [this]{ numbers = !numbers; settings.setValue("numbers", numbers); appearance(); });
         toggle("状态栏", showStatus, [this]{ showStatus = !showStatus; settings.setValue("status", showStatus); updateStatus(); });
@@ -355,7 +361,7 @@ class Window final : public QWidget {
         auto scroll = reader->verticalScrollBar();
         connect(scroll, &QScrollBar::valueChanged, this, [this]{ updateStatus(); });
         connect(scroll, &QScrollBar::rangeChanged, this, [this]{ updateStatus(); });
-        connect(qApp->styleHints(), &QStyleHints::colorSchemeChanged, this, [this]{ if (!theme) appearance(); });
+        theme.watch([this] { appearance(); });
         for (QAbstractScrollArea* area : {static_cast<QAbstractScrollArea*>(reader), static_cast<QAbstractScrollArea*>(editor)}) {
             area->setContextMenuPolicy(Qt::CustomContextMenu);
             connect(area, &QWidget::customContextMenuRequested, this,

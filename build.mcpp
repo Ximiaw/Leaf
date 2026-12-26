@@ -6,7 +6,7 @@ import mcpp;
 int main() {
     mcpp::rerun_if_changed("mcpp.toml");
     mcpp::cxxflag(("-DLEAF_VERSION=" + std::string(mcpp::package_version())).c_str());
-    auto pipe = popen("PKG_CONFIG_ALLOW_SYSTEM_LIBS=1 pkg-config --cflags --libs 'Qt6Widgets >= 6.5' Qt6Network", "r");
+    auto pipe = popen("PKG_CONFIG_ALLOW_SYSTEM_LIBS=1 pkg-config --cflags --libs 'Qt6Widgets >= 6.5' Qt6Network Qt6DBus", "r");
     if (!pipe) return 1;
     char line[4096];
     while (std::fgets(line, sizeof line, pipe)) {

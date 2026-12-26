@@ -1,6 +1,6 @@
 [package]
 name        = "leaf"
-version     = "0.3.0"
+version     = "0.3.1"
 description = "A quiet native Markdown reader and source editor"
 license     = "MIT"
 requires    = [{ layer = "mcpp:c++-abi=libstdc++", visibility = "private" }]

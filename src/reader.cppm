@@ -498,14 +498,21 @@ public:
         styleReader(false, 19);
     }
     void styleReader(bool dark, int pixels) {
-        int pos = topPosition();
         night = dark;
-        em = pixels;
         ink = night ? "#dedfda" : "#272e2b";
         muted = night ? "#acb9b0" : "#53675e";
         accent = night ? "#82c9ac" : "#28705c";
         faint = night ? "#414e47" : "#d9e1da";
         surface = night ? "#262f2b" : "#eff2ee";
+        // A color change invalidates text formats, but not measured heights,
+        // selection offsets, scroll position or downloaded images.
+        if (body.pixelSize() == pixels) {
+            pages.clear();
+            viewport()->update();
+            return;
+        }
+        int pos = topPosition();
+        em = pixels;
         body.setFamilies({"Source Serif 4", "Georgia", "Noto Serif CJK SC", "SimSun", "serif"});
         body.setPixelSize(em);
         heading.setFamilies({"Inter", "Noto Sans CJK SC", "Microsoft YaHei", "sans-serif"});
