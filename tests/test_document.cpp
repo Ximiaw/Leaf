@@ -87,7 +87,7 @@ UTest conflict{"same-size external edit, deletion and explicit Save As", [] {
     expect(doc.save(path, "甲").isEmpty());
     writeFile(path, "乙");
     expect(doc.changed());
-    expect(!doc.save(path, "丙", true).isEmpty());
+    expect(!doc.save(path, "丙", []{ return true; }).isEmpty());
     expect(readFile(path) == "乙");
     expect(doc.text() == "甲");
     expect(QFile::rename(path, copy));
@@ -96,10 +96,23 @@ UTest conflict{"same-size external edit, deletion and explicit Save As", [] {
     expect(!QFile::exists(path));
     expect(!doc.save(copy, "丙").isEmpty());
     expect(readFile(copy) == "乙");
-    expect(doc.save(copy, "丙", true).isEmpty());
+    expect(doc.save(copy, "丙", []{ return true; }).isEmpty());
     expect(readFile(copy) == "丙");
     expect(doc.path() == copy);
     expect(!doc.changed());
+}};
+
+UTest replacement{"a Save As destination changes while confirmation is open", [] {
+    QTemporaryDir dir;
+    const auto path = dir.filePath("old.md"), copy = dir.filePath("new.md");
+    leaf::Document doc;
+    expect(doc.save(path, "old").isEmpty());
+    writeFile(copy, "before");
+    expect(!doc.save(copy, "new", [&]{ writeFile(copy, "external"); return true; }).isEmpty());
+    expect(readFile(copy) == "external");
+    expect(doc.path() == path);
+    expect(!doc.save(path, QString(QChar::ByteOrderMark) + "old").isEmpty());
+    expect(readFile(path) == "old");
 }};
 
 UTest invalid{"failed load/save cannot discard a document", [] {
@@ -111,7 +124,7 @@ UTest invalid{"failed load/save cannot discard a document", [] {
     expect(!doc.load(invalid).isEmpty());
     expect(!doc.load(dir.path()).isEmpty());
     expect(!doc.save(dir.filePath("missing/new.md"), "new").isEmpty());
-    expect(!doc.save(dir.path(), "new", true).isEmpty());
+    expect(!doc.save(dir.path(), "new", []{ return true; }).isEmpty());
     expect(doc.text() == "original");
     expect(doc.path() == path);
     expect(readFile(path) == "original");
@@ -141,7 +154,7 @@ UTest symlink{"save through symlink preserves permissions and detects re-targeti
     expect(!QFile::exists(other));
     writeFile(other, "b");
     expect(doc.changed());
-    expect(!doc.save(link, "c", true).isEmpty());
+    expect(!doc.save(link, "c", []{ return true; }).isEmpty());
     expect(readFile(other) == "b");
 }};
 #endif

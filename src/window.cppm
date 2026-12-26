@@ -164,12 +164,20 @@ class Window final : public QWidget {
         if (name.isEmpty() || as) {
             QFileDialog dialog(this, "另存为", name, "Markdown (*.md *.markdown);;所有文件 (*)");
             dialog.setAcceptMode(QFileDialog::AcceptSave);
+            dialog.setOption(QFileDialog::DontConfirmOverwrite);
             dialog.setDefaultSuffix("md");
             if (!dialog.exec()) return false;
             name = dialog.selectedFiles().first();
         }
         bool moving = name != file.path();
-        if (auto error = file.save(name, source(), moving); !error.isEmpty()) {
+        bool cancelled = false;
+        auto confirm = [&] {
+            cancelled = QMessageBox::question(this, "另存为", "要替换已有文件吗？\n" + name,
+                QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel) != QMessageBox::Yes;
+            return !cancelled;
+        };
+        if (auto error = file.save(name, source(), confirm); !error.isEmpty()) {
+            if (cancelled) return false;
             changed();
             QMessageBox::warning(this, "未能保存", error + "\n当前编辑内容仍保留在窗口中。");
             return false;

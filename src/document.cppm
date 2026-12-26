@@ -34,7 +34,8 @@ public:
     }
     bool changed() const;
     QString load(const QString& path);
-    QString save(const QString& path, const QString& source, bool overwriteExisting = false);
+    QString save(const QString& path, const QString& source,
+                 const std::function<bool()>& confirmReplacement = {});
 
 private:
     QString path_, target_, source_;
@@ -179,10 +180,13 @@ QByteArray Document::encode(const QString& source) const {
     return bytes + output.toUtf8();
 }
 
-QString Document::save(const QString& path, const QString& source, bool overwriteExisting) {
+QString Document::save(const QString& path, const QString& source,
+                       const std::function<bool()>& confirmReplacement) {
     if (path.isEmpty()) return "请选择文件名。";
     if (source.contains('\r')) return "原始文本中有未规范化的回车符，已取消保存。";
     if (!source.isValidUtf16()) return "文本中有不完整的 Unicode 字符，已取消保存。";
+    if (!bytes_.startsWith(bom) && source.startsWith(QChar::ByteOrderMark))
+        return "开头的 U+FEFF 会被当成 BOM。请移除此字符后保存。";
     const QFileInfo file(path);
     const auto name = file.absoluteFilePath();
     const bool exists = file.exists();
@@ -196,8 +200,9 @@ QString Document::save(const QString& path, const QString& source, bool overwrit
         if (!exists || target != target_ || changed()) return conflict;
         before = bytes_;
     } else if (exists) {
-        if (!overwriteExisting) return "文件已存在，请确认是否覆盖。";
         if (auto error = read(target, before); !error.isEmpty()) return error;
+        // Only the bytes we read before asking the user may be replaced.
+        if (!confirmReplacement || !confirmReplacement()) return "已取消覆盖。";
     }
 
     auto bytes = encode(source);
