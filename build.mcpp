@@ -20,5 +20,34 @@ int main() {
     // QtGui also loads an older MD4C. Keep our parser private.
     mcpp::rerun_if_changed("resources/symbols.map");
     mcpp::link_flag(("-Wl,--version-script=" + std::string(mcpp::manifest_dir()) + "/resources/symbols.map").c_str());
-    return pclose(pipe) == 0 ? 0 : 1;
+    if (pclose(pipe) != 0) return 1;
+    for (auto file : {"MD4C-LICENSE.md", "leaf.svg", "leaf.desktop", "register.sh"})
+        mcpp::deploy(("resources/" + std::string(file)).c_str(), ".");
+
+    // Qt discovers platform, input method and image plugins at runtime.
+    auto sdk = popen("qmake6 -query QT_INSTALL_PLUGINS -query QT_INSTALL_TRANSLATIONS", "r");
+    if (!sdk) return 1;
+    std::filesystem::path plugins, translations;
+    while (std::fgets(line, sizeof line, sdk)) {
+        std::string s(line);
+        if (s.ends_with('\n')) s.pop_back();
+        auto path = s.substr(s.find(':') + 1);
+        if (s.starts_with("QT_INSTALL_PLUGINS:")) plugins = path;
+        if (s.starts_with("QT_INSTALL_TRANSLATIONS:")) translations = path;
+    }
+    if (pclose(sdk) || plugins.empty()) return 1;
+    mcpp::deploy("resources/qt.conf", ".");
+    for (auto file : {"platforms/libqxcb.so", "platforms/libqoffscreen.so",
+            "platforms/libqwayland-generic.so", "wayland-shell-integration/libxdg-shell.so",
+            "wayland-decoration-client/libadwaita.so", "wayland-decoration-client/libbradient.so",
+            "platforminputcontexts/libibusplatforminputcontextplugin.so",
+            "platforminputcontexts/libfcitx5platforminputcontextplugin.so",
+            "platforminputcontexts/libcomposeplatforminputcontextplugin.so",
+            "imageformats/libqgif.so", "imageformats/libqjpeg.so", "imageformats/libqsvg.so"}) {
+        auto path = plugins / file;
+        auto to = std::filesystem::path("plugins") / path.parent_path().filename();
+        if (std::filesystem::exists(path)) mcpp::deploy(path.c_str(), to.c_str());
+    }
+    auto lang = translations / "qtbase_zh_CN.qm";
+    if (std::filesystem::exists(lang)) mcpp::deploy(lang.c_str(), "translations");
 }

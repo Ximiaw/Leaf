@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Leaf
+Comment=Read and edit Markdown
+Comment[zh_CN]=阅读和编辑 Markdown 文件
+Exec=leaf -- %f
+Icon=leaf
+Terminal=false
+Categories=Utility;TextEditor;
+MimeType=text/markdown;text/x-markdown;
+StartupNotify=false

@@ -1,6 +1,8 @@
 #include <QApplication>
 #include <QCommandLineParser>
 #include <QLibraryInfo>
+#include <QIcon>
+#include <QFileInfo>
 #include <QTranslator>
 import std;
 import leaf.window;
@@ -11,6 +13,8 @@ int main(int argc, char** argv) {
     app.setApplicationName("Leaf");
     app.setApplicationVersion("0.1.0");
     app.setDesktopFileName("leaf");
+    auto icon = app.applicationDirPath() + "/leaf.svg";
+    if (QFileInfo::exists(icon)) app.setWindowIcon(QIcon(icon));
     QTranslator translator;
     if (translator.load("qtbase_zh_CN", QLibraryInfo::path(QLibraryInfo::TranslationsPath)))
         app.installTranslator(&translator);
