@@ -115,6 +115,7 @@ class Window final : public QWidget {
             "QMenu::item{padding:5px 22px;}QMenu::separator{height:1px;background:%1;margin:4px;}"
             "QScrollBar:vertical{background:transparent;width:10px;}"
             "QScrollBar::handle:vertical{background:%7;border-radius:3px;min-height:26px;margin:2px;}"
+            "QScrollBar::handle:vertical:disabled{background:transparent;}"
             "QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0;}"
             "QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical{background:none;}")
             .arg(line.name(),soft.name(),shade.name(),accent.name(),paper.name(),ink.name(),

@@ -33,7 +33,7 @@ class Reader final : public QAbstractScrollArea {
         int start;
         QRect rect;
         std::unique_ptr<QTextLayout> layout;
-        QImage image;
+        QString url;
     };
     struct Page {
         std::vector<Run> runs;
@@ -95,6 +95,7 @@ class Reader final : public QAbstractScrollArea {
             auto& r = rows[i];
             auto& b = blocks[r.block];
             int lines = 1 + r.length / qMax(1, width / em);
+            if (!b.spans.isEmpty() && (b.spans.front().flags & Image)) lines += 8;
             if (b.code) lines += QStringView(b.text).mid(r.begin, r.length).count('\n');
             r.height = lines * em * 17 / 10 + em;
             sums[i / group] += r.height;
@@ -200,11 +201,15 @@ class Reader final : public QAbstractScrollArea {
         auto& row = rows[i];
         const auto& b = blocks[row.block];
         auto p = new Page;
-        int x = qMin(width / 2, (b.quote + b.indent) * em * 3 / 2);
+        int x = (b.quote + b.indent) * em * 3 / 2;
+        if (!b.marker.isEmpty())
+            x = qMax(x, QFontMetrics(heading).horizontalAdvance(b.marker) + em/2);
+        x = qMin(width/2, x);
         int top = !row.begin && i && b.heading ? em : 0;
+        if (!b.anchor.isEmpty() && i && blocks[rows[i-1].block].anchor.isEmpty()) top = em * 2;
         int y = top;
         if (b.columns) {
-            int start = 0, cw = (width - x) / b.columns;
+            int start = 0, cw = qMax(1, (width - x) / b.columns);
             for (int j = 0; j < b.columns; ++j) {
                 int end = b.text.indexOf('\t', start);
                 if (end < 0) end = b.text.size();
@@ -229,7 +234,8 @@ class Reader final : public QAbstractScrollArea {
                     size = image.size().boundedTo({width-x, em*32});
                     size = image.size().scaled(size, Qt::KeepAspectRatio);
                 }
-                p->runs.push_back({s.start, QRect((width+x-size.width())/2, y, size.width(), size.height()), {}, image});
+                // Do not pin decoded pixels in the separate layout cache.
+                p->runs.push_back({s.start, QRect((width+x-size.width())/2, y, size.width(), size.height()), {}, s.url});
                 y += size.height();
                 start = s.start + s.length;
             }
@@ -261,6 +267,7 @@ class Reader final : public QAbstractScrollArea {
             painter.setPen(ink);
         }
         if (b.rule) painter.fillRect(0, em/2, width, 1, faint);
+        if (!b.anchor.isEmpty() && p.box.top()) painter.fillRect(0, em, width/5, 1, faint);
         if (b.code || b.header) painter.fillRect(p.box, surface);
         if (b.columns) {
             auto box = p.box;
@@ -283,8 +290,8 @@ class Reader final : public QAbstractScrollArea {
                     selection.append({a,z-a,f});
                 }
                 run.layout->draw(&painter, run.rect.topLeft(), selection);
-            } else if (!run.image.isNull()) {
-                painter.drawImage(run.rect, run.image);
+            } else if (auto image = picture(run.url); !image.isNull()) {
+                painter.drawImage(run.rect, image);
             } else {
                 painter.fillRect(run.rect, surface);
                 QString alt;
@@ -297,6 +304,7 @@ class Reader final : public QAbstractScrollArea {
 
     int hit(QPoint point, QString* link = nullptr) {
         if (rows.isEmpty()) return 0;
+        if (scroll() + point.y() >= total + margin()) return plain.size();
         int y = scroll() + point.y(), x = point.x() - origin();
         int i = atY(y);
         const auto& r = rows[i];
@@ -430,7 +438,14 @@ protected:
         if (e->matches(QKeySequence::Copy)) copy();
         else if (e->matches(QKeySequence::SelectAll)) selectAll();
         else if (e->key() == Qt::Key_Home) verticalScrollBar()->setValue(0);
-        else if (e->key() == Qt::Key_End) verticalScrollBar()->setValue(verticalScrollBar()->maximum());
+        else if (e->key() == Qt::Key_End) {
+            for (int i = rows.size()-1, h = 0; i >= 0 && h < viewport()->height(); --i) {
+                page(i);
+                h += rows[i].height;
+            }
+            updateRange();
+            verticalScrollBar()->setValue(verticalScrollBar()->maximum());
+        }
         else if (e->key() == Qt::Key_Space)
             verticalScrollBar()->triggerAction(e->modifiers() & Qt::ShiftModifier ?
                 QAbstractSlider::SliderPageStepSub : QAbstractSlider::SliderPageStepAdd);
@@ -440,6 +455,8 @@ protected:
 public:
     explicit Reader(QWidget* parent = nullptr) : QAbstractScrollArea(parent) {
         setFrameShape(QFrame::NoFrame);
+        // A disappearing scroll bar must not reflow the page being measured.
+        setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
         setFocusPolicy(Qt::StrongFocus);
         viewport()->setMouseTracking(true);
         drag.setInterval(40);

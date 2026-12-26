@@ -74,6 +74,7 @@ class Editor final : public QPlainTextEdit {
     QWidget gutter{this};
     bool numbers = false;
     bool dark = false;
+    int highlighted = -1;
 
     void sizeGutter() {
         int width = numbers ? 20 + fontMetrics().horizontalAdvance('9') *
@@ -106,9 +107,13 @@ class Editor final : public QPlainTextEdit {
         sizeGutter();
     }
 
-    void showLine() {
+    void showLine(bool force = false) {
+        auto cursor = textCursor();
+        int block = cursor.blockNumber();
+        if (!force && block == highlighted) return;
+        highlighted = block;
         QTextEdit::ExtraSelection row;
-        row.cursor = textCursor();
+        row.cursor = cursor;
         row.cursor.clearSelection();
         row.format.setBackground(QColor(dark ? "#242d29" : "#f2f4ee"));
         row.format.setProperty(QTextFormat::FullWidthSelection, true);
@@ -219,7 +224,7 @@ public:
         setFont(fixed);
         setTabStopDistance(4 * fontMetrics().horizontalAdvance(' '));
         sizeGutter();
-        showLine();
+        showLine(true);
     }
 
     int topPosition() const {
