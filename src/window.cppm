@@ -434,19 +434,33 @@ class Window final : public QWidget {
         int top = moved ? reader->sourceTop() : savedTop;
         int a = reader->selectionStart(), b = reader->selectionEnd();
         stack->setCurrentWidget(sheet);
+        auto cursor = editor->textCursor();
+        auto clamp = [this](int pos) { return qBound(0, pos, editor->document()->characterCount()-1); };
         if (a != b && (a != priorStart || b != priorEnd)) {
-            auto c = editor->textCursor();
-            int start = reader->toSource(a);
-            c.setPosition(qBound(0, start, editor->document()->characterCount()-1));
-            c.setPosition(qBound(0, reader->toSource(b-1)+1, editor->document()->characterCount()-1),
-                          QTextCursor::KeepAnchor);
-            editor->setTextCursor(c);
-        } else if (moved && a == b) {
-            auto c = editor->textCursor();
-            c.setPosition(qBound(0, top, editor->document()->characterCount()-1));
-            editor->setTextCursor(c);
+            int start = clamp(reader->toSource(a)), end = clamp(reader->toSource(b-1)+1);
+            cursor.setPosition(start);
+            // Never replace hidden Markdown syntax just because its rendered
+            // neighbors were selected together.
+            if (end > start && end-start == b-a) {
+                cursor.setPosition(end, QTextCursor::KeepAnchor);
+                if (cursor.selectedText().replace(QChar::ParagraphSeparator, '\n') != reader->selectedText())
+                    cursor.setPosition(start);
+            }
+            editor->setTextCursor(cursor);
+        } else if (a == b && (moved || priorStart != priorEnd)) {
+            if (moved) cursor.setPosition(clamp(top));
+            else cursor.clearSelection();
+            editor->setTextCursor(cursor);
         }
         editor->scrollToPosition(top);
+        if (cursor.hasSelection() && moved) {
+            auto bottom = editor->cursorForPosition(editor->viewport()->rect().bottomRight());
+            if (cursor.selectionEnd() <= editor->topPosition() || cursor.selectionStart() > bottom.position()) {
+                cursor.setPosition(clamp(top));
+                editor->setTextCursor(cursor);
+                editor->scrollToPosition(top);
+            }
+        }
         savedTop = editor->topPosition();
         savedScroll = reader->verticalScrollBar()->value();
         return true;

@@ -109,6 +109,17 @@ UTest window{"read, locate, edit, undo, save, reload and preserve a 500k-charact
     expect(!w.reading());
     expect(editor->textCursor().selectedText() == "白桦");
     expect(editor->viewport()->rect().contains(editor->cursorRect().center()));
+    key(Qt::Key_E);
+    key(Qt::Key_Escape, Qt::NoModifier);
+    key(Qt::Key_E);
+    expect(!editor->textCursor().hasSelection());
+    key(Qt::Key_E);
+    key(Qt::Key_F);
+    query->selectAll();
+    query->insert("白桦");
+    key(Qt::Key_Escape, Qt::NoModifier);
+    key(Qt::Key_E);
+    expect(editor->textCursor().selectedText() == "白桦");
     editor->insertPlainText("青松");
     pump();
     int offset = editor->textCursor().position();
@@ -135,7 +146,14 @@ UTest window{"read, locate, edit, undo, save, reload and preserve a 500k-charact
     key(Qt::Key_C);
     expect(app.clipboard()->text().contains("桥边有一株青松。"));
     key(Qt::Key_Escape, Qt::NoModifier);
+    key(Qt::Key_F);
+    query->selectAll();
+    query->insert("青松");
+    key(Qt::Key_Escape, Qt::NoModifier);
+    reader->verticalScrollBar()->setValue(500);
+    pump();
     key(Qt::Key_E);
+    expect(!editor->textCursor().hasSelection());
     key(Qt::Key_H);
     if (auto line = qobject_cast<QLineEdit*>(app.focusWidget())) {
         line->selectAll();
