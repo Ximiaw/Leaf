@@ -11,7 +11,7 @@ int main(int argc, char** argv) {
     QApplication app(argc, argv);
     app.setOrganizationName("Leaf");
     app.setApplicationName("Leaf");
-    app.setApplicationVersion("0.1.0");
+    app.setApplicationVersion(QT_STRINGIFY(LEAF_VERSION));
     app.setDesktopFileName("leaf");
     auto icon = app.applicationDirPath() + "/leaf.svg";
     if (QFileInfo::exists(icon)) app.setWindowIcon(QIcon(icon));

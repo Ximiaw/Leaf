@@ -6,6 +6,8 @@ Leaf 是一款轻量的原生 Markdown 阅读器和源码编辑器。每个窗�
 
 ## 下载与运行
 
+当前源码版本为 **0.2.0**。要使用网络图片、表格图片和独立进程跳转，请按[构建说明](#从源码构建)生成新版。下方下载链接仍指向已发布的 0.1.0。
+
 [v0.1.0](https://github.com/Ximiaw/Leaf/releases/tag/v0.1.0) 提供两种 Linux x86-64 版本，都可以离线使用，无需安装编译器或 mcpp。
 
 | 下载 | 适合的场景 |
@@ -51,6 +53,7 @@ cd leaf-0.1.0-x86_64-unknown-linux-gnu
 ./leaf README.md          # 默认阅读
 ./leaf --read README.md   # 指定阅读模式
 ./leaf --edit README.md   # 直接编辑源码
+./leaf --anchor 快捷键 README.md  # 跳到标题（0.2.0）
 ```
 
 如果文件名以短横线开头，在文件名前加 `--`，例如 `./leaf -- -name.md`。
@@ -76,8 +79,10 @@ cd leaf-0.1.0-x86_64-unknown-linux-gnu
 
 ## 阅读与编辑
 
-- **Markdown 支持**　使用 [MD4C](https://github.com/mity/md4c) 解析 CommonMark、表格、任务列表、删除线、脚注和自动链接。支持代码高亮和本地图片。图片路径相对于当前文档解析。
-- **离线阅读**　原始 HTML 以文本显示，文档中的脚本不会执行，远程图片不会自动加载。点击网页或邮件链接时交给系统默认应用打开。
+- **Markdown 支持**　使用 [MD4C](https://github.com/mity/md4c) 解析 CommonMark、表格、任务列表、删除线、脚注和自动链接。支持代码高亮。原始 HTML 以文本显示，文档中的脚本不会执行。
+- **本地图片**　正文和表格都支持 `![说明](images/图.png)`，相对路径从当前文档所在目录解析。含空格的路径可写作 `![说明](<图 片.png>)`。
+- **网络图片**　默认离线。点击任一“点击加载本文网络图片”占位图后，Leaf 会在阅读到图片时向对应的 HTTP 或 HTTPS 服务器请求图片。请只在信任文档时开启。加载失败可点击重试。切换文件、重新打开或修改源码后重新排版时，需要再次点击。
+- **链接跳转**　点击本地 Markdown 或文本链接（如 `[说明](指南.md#安装)`）会启动新的 Leaf 进程。文档内的 `#标题` 和脚注仍在当前窗口定位。网页和邮件链接会启动独立的 `xdg-open` 进程，浏览器或邮件客户端可复用已有窗口。图片也可以作为链接，网络图片加载后再点击即可跳转。
 - **长文档**　按可见区域排版。切换模式时尽量保留位置、选区和撤销历史。超长段落可能影响折行和输入速度。具体测量见[测试报告](TESTING.md)。
 - **显示限制**　数学公式保留源码。图片单独成行，超过 64 MiB 或 6400 万像素的图片显示替代文字。复杂表格、嵌套列表、脚注和标题锚点的显示可能与浏览器不同。
 
@@ -95,7 +100,7 @@ Leaf 直接编辑 UTF-8 原文，保留 BOM、空格、空行、YAML Front Matte
 
 项目使用 C++23 Modules 和 `import std`，由 [mcpp](https://github.com/mcpp-community/mcpp) 构建。已验证的环境为 mcpp 2026.12.24.1、LLVM 23.1.3 和 Qt Widgets 6.8.2。当前[构建脚本](build.mcpp) 面向 Linux ELF。
 
-在 Debian 上准备 Qt 开发包 `qt6-base-dev`、`qmake6` 和 `pkg-config`，确保 `mcpp` 已在 `PATH` 中。从仓库根目录运行以下命令。
+在 Debian 上准备 `qt6-base-dev`（含 Qt Widgets 和 Qt Network）、`qmake6`、`pkg-config` 和 `binutils`，确保 `mcpp` 已在 `PATH` 中。HTTPS 图片需要 Qt 的 OpenSSL 插件、OpenSSL 运行库和系统 CA 证书，外部链接需要 `xdg-utils`。从仓库根目录运行以下命令。
 
 ```sh
 mcpp build
