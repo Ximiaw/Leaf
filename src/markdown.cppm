@@ -14,7 +14,7 @@ enum Format { Bold = 1, Italic = 2, Strike = 4, Mono = 8, Link = 16, Image = 32,
 
 struct Span {
     int start = 0, length = 0, flags = 0;
-    QString url, alt;
+    QString url, alt, src; // Link destination and image source can coexist.
 };
 
 struct Block {
@@ -255,8 +255,8 @@ struct Parser {
             return;
         }
         case MD_SPAN_IMG: {
-            style.flags = Image;
-            style.url = attribute(static_cast<MD_SPAN_IMG_DETAIL*>(data)->src);
+            style.flags |= Image;
+            style.src = attribute(static_cast<MD_SPAN_IMG_DETAIL*>(data)->src);
             styles.append(style);
             int at = input.source.indexOf(u"![", next);
             append(u"\ufffc", at);

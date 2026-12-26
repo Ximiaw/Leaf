@@ -3,8 +3,6 @@ module;
 #include <QApplication>
 #include <QCache>
 #include <QClipboard>
-#include <QDesktopServices>
-#include <QDir>
 #include <QFileInfo>
 #include <QFontDatabase>
 #include <QImageReader>
@@ -15,10 +13,12 @@ module;
 #include <QTextBoundaryFinder>
 #include <QTextLayout>
 #include <QTimer>
+#include <QToolTip>
 #include <QUrl>
 
 export module leaf.reader;
 import std;
+import leaf.links;
 import leaf.markdown;
 
 export namespace leaf {
@@ -33,7 +33,7 @@ class Reader final : public QAbstractScrollArea {
         int start;
         QRect rect;
         std::unique_ptr<QTextLayout> layout;
-        QString url;
+        int image = -1;
     };
     struct Page {
         std::vector<Run> runs;
@@ -107,12 +107,7 @@ class Reader final : public QAbstractScrollArea {
     }
     QImage picture(const QString& url) {
         if (auto found = pictures.object(url)) return *found;
-        QUrl u(url);
-        if (!u.isValid() || !u.host().isEmpty() || (!u.isRelative() && !u.isLocalFile())) return {};
-        QString path = u.isLocalFile() ? u.toLocalFile() : u.path(QUrl::FullyDecoded);
-        if (path.isEmpty() || path.startsWith("//") || path.startsWith("\\\\")) return {};
-        if (QDir::isRelativePath(path) && folder.isEmpty()) return {};
-        QFileInfo info(QDir(folder), path);
+        QFileInfo info(localPath(QUrl(url), folder));
         if (!info.isFile() || info.size() > 64 * 1024 * 1024) return {};
         QImageReader input(info.absoluteFilePath());
         input.setAutoTransform(true);
@@ -192,8 +187,31 @@ class Reader final : public QAbstractScrollArea {
             height += step;
         }
         layout->endLayout();
-        p.runs.push_back({begin, QRect(x, y, w, height), std::move(layout), {}});
+        p.runs.push_back({begin, QRect(x, y, w, height), std::move(layout)});
         return height;
+    }
+
+    // Paragraphs and table cells both allow text before and after each image.
+    int contents(Page& p, const Block& b, int start, int end, int x, int y, int w, int align) {
+        int top = y;
+        for (int j = 0; j < b.spans.size(); ++j) {
+            const auto& s = b.spans[j];
+            if (s.start >= end) break;
+            if (!(s.flags & Image) || s.start < start) continue;
+            if (start < s.start) y += typeset(p, b, start, s.start-start, x, y, w, align);
+            auto image = picture(s.src);
+            QSize size(w, em*2);
+            if (!image.isNull()) {
+                size = image.size().scaled(image.size().boundedTo({w, em*32}), Qt::KeepAspectRatio);
+                size = size.expandedTo({1, 1});
+            }
+            // Keep only the span index here so the pixel cache can evict the image.
+            p.runs.push_back({s.start, QRect(QPoint(x + (w-size.width())/2, y), size), {}, j});
+            y += size.height();
+            start = s.start + s.length;
+        }
+        if (start < end || y == top) y += typeset(p, b, start, end-start, x, y, w, align);
+        return y - top;
     }
 
     Page& page(int i) {
@@ -213,8 +231,9 @@ class Reader final : public QAbstractScrollArea {
             for (int j = 0; j < b.columns; ++j) {
                 int end = b.text.indexOf('\t', start);
                 if (end < 0) end = b.text.size();
-                y = qMax(y, typeset(*p, b, start, end-start, x + j*cw + em/2, top + em/3,
-                                    cw - em, b.align.value(j, -1)) + top + em*2/3);
+                int pad = qMin(em/2, cw/4);
+                y = qMax(y, contents(*p, b, start, end, x + j*cw + pad, top + em/3,
+                                     cw - 2*pad, b.align.value(j, -1)) + top + em*2/3);
                 start = end + 1;
             }
         } else if (b.rule) {
@@ -224,22 +243,7 @@ class Reader final : public QAbstractScrollArea {
             y += typeset(*p, b, row.begin, row.length, x + em, y, width-x-2*em, -1);
             y += em * 2 / 3;
         } else {
-            int start = row.begin, end = start + row.length;
-            for (const auto& s : b.spans) {
-                if (!(s.flags & Image) || s.start < start || s.start >= end) continue;
-                if (start < s.start) y += typeset(*p, b, start, s.start-start, x, y, width-x, -1);
-                auto image = picture(s.url);
-                QSize size(width-x, em*2);
-                if (!image.isNull()) {
-                    size = image.size().boundedTo({width-x, em*32});
-                    size = image.size().scaled(size, Qt::KeepAspectRatio);
-                }
-                // Do not pin decoded pixels in the separate layout cache.
-                p->runs.push_back({s.start, QRect((width+x-size.width())/2, y, size.width(), size.height()), {}, s.url});
-                y += size.height();
-                start = s.start + s.length;
-            }
-            if (start < end || !row.length) y += typeset(*p, b, start, end-start, x, y, width-x, -1);
+            y += contents(*p, b, row.begin, row.begin + row.length, x, y, width-x, -1);
         }
         p->box = QRect(x, top, width-x, y-top);
         int gap = b.columns ? 0 : b.indent ? em/5 : em*3/4;
@@ -290,14 +294,15 @@ class Reader final : public QAbstractScrollArea {
                     selection.append({a,z-a,f});
                 }
                 run.layout->draw(&painter, run.rect.topLeft(), selection);
-            } else if (auto image = picture(run.url); !image.isNull()) {
-                painter.drawImage(run.rect, image);
             } else {
+                const auto& span = b.spans[run.image];
+                if (auto image = picture(span.src); !image.isNull()) {
+                    painter.drawImage(run.rect, image);
+                    continue;
+                }
                 painter.fillRect(run.rect, surface);
-                QString alt;
-                for (const auto& s : b.spans) if (s.start == run.start) alt = s.alt;
                 painter.setFont(body);
-                painter.drawText(run.rect, Qt::AlignCenter, alt.isEmpty() ? "图片未加载" : alt);
+                painter.drawText(run.rect, Qt::AlignCenter, span.alt.isEmpty() ? "图片未加载" : span.alt);
             }
         }
     }
@@ -312,8 +317,13 @@ class Reader final : public QAbstractScrollArea {
         const auto& p = page(i);
         int offset = r.begin;
         for (const auto& run : p.runs) {
-            if (b.columns && x > run.rect.right() + em/2) continue;
+            if (b.columns) {
+                int cw = qMax(1, p.box.width() / b.columns);
+                int column = qBound(0, (x - p.box.left()) / cw, b.columns-1);
+                if ((run.rect.left() - p.box.left()) / cw != column) continue;
+            }
             if (!run.layout) {
+                if (link && run.rect.contains(x, y)) *link = b.spans[run.image].url;
                 offset = run.start + (y > run.rect.bottom());
                 if (y <= run.rect.bottom()) break;
                 continue;
@@ -323,7 +333,7 @@ class Reader final : public QAbstractScrollArea {
                 if (y < run.rect.top() + line.y() + line.height()) {
                     int dx = x - run.rect.x();
                     offset = run.start + line.xToCursor(dx);
-                    if (link && line.naturalTextRect().contains(dx, line.y() + 1)) {
+                    if (link && line.naturalTextRect().contains(dx, y - run.rect.top())) {
                         int idx = run.start + line.xToCursor(dx, QTextLine::CursorOnCharacter);
                         for (const auto& s : b.spans)
                             if ((s.flags & Link) && s.start <= idx && idx < s.start + s.length)
@@ -361,18 +371,9 @@ class Reader final : public QAbstractScrollArea {
     }
     void follow(const QString& link) {
         QUrl url(link);
-        if (link.startsWith('#')) {
-            const auto name = url.fragment(QUrl::FullyDecoded);
-            for (int i = 0; i < rows.size(); ++i) {
-                const auto& b = blocks[rows[i].block];
-                if (b.anchor == name || (b.heading && b.text.toLower().replace(' ', '-') == name)) {
-                    reveal(rows[i].position);
-                    break;
-                }
-            }
-        } else if (url.isValid() && (url.scheme() == "https" || url.scheme() == "http" || url.scheme() == "mailto")) {
-            QDesktopServices::openUrl(url);
-        }
+        if (link.startsWith('#')) goToAnchor(url.fragment(QUrl::FullyDecoded));
+        else if (!openLink(url, folder, QCoreApplication::applicationFilePath()))
+            QToolTip::showText(QCursor::pos(), "无法打开此链接", viewport());
     }
 
 protected:
@@ -560,6 +561,16 @@ public:
         return row.position + qBound(0, pos - base, limit);
     }
     void positionAt(int src) { reveal(fromSource(src)); }
+    void goToAnchor(const QString& name) {
+        if (name.isEmpty()) { reveal(0); return; }
+        for (int i = 0; i < rows.size(); ++i) {
+            const auto& b = blocks[rows[i].block];
+            if (b.anchor == name || (b.heading && b.text.toLower().replace(' ', '-') == name.toLower())) {
+                reveal(rows[i].position);
+                return;
+            }
+        }
+    }
     int sourceTop() { return scroll() ? toSource(topPosition()) : 0; }
     int selectionStart() const { return qMin(anchor, caret); }
     int selectionEnd() const { return qMax(anchor, caret); }

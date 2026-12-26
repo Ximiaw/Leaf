@@ -523,6 +523,7 @@ public:
         editor->setFocus();
     }
     bool reading() const { return stack->currentWidget() == reader; }
+    void goToAnchor(const QString& name) { reader->goToAnchor(name); }
     bool open(QString path, bool edit = false) {
         if (!canReplace()) return false;
         if (auto error = file.load(path); !error.isEmpty()) {

@@ -47,7 +47,13 @@ UTest entities{"named and numeric entities, URLs and image alt text", [] {
     expect(eq(int(spans.size()), 2));
     if (spans.size() != 2) return;
     expect(spans.first().flags == (Link | Strike) && spans.first().url == "https://example.test/?a&b");
-    expect(spans.last().flags == Image && spans.last().url == "图.png" && spans.last().alt == "图 & 片");
+    expect(spans.last().flags == Image && spans.last().src == "图.png" && spans.last().alt == "图 & 片");
+    auto linked = parse("[![*示例*](图.png)](other.md#图)");
+    expect(linked.size() == 1 && linked.first().spans.size() == 1);
+    if (linked.isEmpty() || linked.first().spans.isEmpty()) return;
+    const auto& image = linked.first().spans.first();
+    expect(image.flags == (Link | Image) && image.src == "图.png" && image.alt == "示例");
+    expect(image.url == "other.md#图");
 }};
 
 UTest html{"document HTML stays inert text", [] {
