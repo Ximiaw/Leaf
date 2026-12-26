@@ -1,3 +1,5 @@
+#include <QDragEnterEvent>
+#include <QMimeData>
 #include <QApplication>
 #include <QClipboard>
 #include <QDir>
@@ -218,7 +220,14 @@ UTest window{"read, locate, edit, undo, save, reload and preserve a 500k-charact
     demo.resize(940, 840);
     demo.show();
     demo.activateWindow();
-    expect(demo.open(example));
+    QMimeData mime;
+    mime.setUrls({QUrl::fromLocalFile(example)});
+    QDragEnterEvent enter({50,50}, Qt::CopyAction, &mime, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(&demo, &enter);
+    expect(enter.isAccepted());
+    QDropEvent drop(QPointF(50,50), Qt::CopyAction, &mime, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(&demo, &drop);
+    expect(drop.isAccepted() && demo.reading());
     shot(demo, "light");
     demo.resize(490, 660);
     shot(demo, "narrow");
@@ -265,5 +274,13 @@ int main() {
     dark.show();
     expect(dark.open(example));
     shot(dark, "dark");
+    write(example, "updated elsewhere");
+    QTimer timer;
+    QEventLoop loop;
+    QObject::connect(&timer, &QTimer::timeout, &loop, &QEventLoop::quit);
+    timer.start(450);
+    loop.exec();
+    expect(dark.findChild<QWidget*>("conflict")->isVisible());
+    expect(!dark.windowTitle().contains("*"));
 }};
 }
