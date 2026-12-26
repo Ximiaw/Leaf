@@ -23,7 +23,7 @@
 
 单文件版也从源码目录外启动，独立空缓存首次运行 266.29 ms，随后两次 83.46、83.48 ms。三次只读比对、真实拼音输入和保存均通过。用临时 XDG 目录验证关联脚本，xdg-mime 查询 text/markdown 返回 leaf.desktop，未修改实际桌面关联。
 
-已检查实际 Qt 窗口截图，包括空白、图文、长篇中文、代码和表格、深浅主题、源码、全屏、490 像素窄窗及 2× 缩放。针对截图修正了脚注编号裁切、编辑器底色和滚动条引起的重排。截图保存在交付目录 `dist/screenshots/`，可重建。
+已检查实际 Qt 窗口截图，包括空白、图文、长篇中文、代码和表格、深浅主题、源码、全屏、490 像素窄窗及 2× 缩放。针对截图修正了脚注编号裁切、编辑器底色和滚动条引起的重排。可按下方步骤在本机生成截图。
 
 ## 性能
 
@@ -57,16 +57,33 @@ Release，Qt offscreen，950 × 760 逻辑像素。每种负载启动 3 个新�
 
 ## 复现
 
+按[构建说明](README.md#从源码构建)准备环境，在仓库根目录运行测试。以下命令为本次截图创建一个临时目录，并打印其位置。
+
 ```sh
 mcpp test
-LEAF_SHOTS="$PWD/dist/screenshots" mcpp test --profile release test_window
-QT_SCALE_FACTOR=2 LEAF_SHOTS="$PWD/dist/screenshots/hidpi" mcpp test test_window
+shots=$(mktemp -d)
+printf '%s\n' "$shots"
+LEAF_SHOTS="$shots" mcpp test --profile release test_window
+QT_SCALE_FACTOR=2 LEAF_SHOTS="$shots/hidpi" mcpp test test_window
+```
+
+以下命令为每种性能负载各运行一次。复现表格中的中位数时，运行三轮。
+
+```sh
 for load in 10000 100000 500000 10MiB code images line
 do
     LEAF_BENCH="$load" mcpp test --profile release test_perf
 done
-mcpp pack
-tests/x11.sh target/dist/leaf-0.1.0-x86_64-unknown-linux-gnu/bin/leaf
 ```
 
-`tests/x11.sh` 为按需执行的系统测试，需要 Bash、Xvfb、xauth、xdotool、dbus-run-session、IBus 和 ibus-libpinyin。指定 LEAF_SHOTS 时还需 ImageMagick 的 import，截图目录须预先存在。上述工具均无需随 Leaf 安装。mcpp 使用私有 glibc 运行开发版时会出现 C locale 警告，发布包使用系统动态加载器。Qt 离屏插件也会提示无法传播窗口大小建议。
+### X11 与输入法
+
+可选的[系统测试](tests/x11.sh)需要 Bash、Xvfb、xauth、xdotool、dbus-run-session、IBus 和 ibus-libpinyin。将单文件版或解压后的便携包中 `bin/leaf` 的完整路径作为脚本的唯一参数。以下示例在终端中读取路径。
+
+```sh
+printf '请输入 Leaf 可执行文件的完整路径\n'
+read -r leaf_exe
+tests/x11.sh "$leaf_exe"
+```
+
+为此脚本指定 `LEAF_SHOTS` 时还需 ImageMagick 的 `import`，截图目录须预先存在。上述工具均无需随 Leaf 安装。mcpp 使用私有 glibc 运行开发版时会出现 C locale 警告，发布包使用系统动态加载器。Qt 离屏插件也会提示无法传播窗口大小建议。

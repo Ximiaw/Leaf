@@ -1,78 +1,119 @@
 # Leaf
 
-一扇窗口，一份 Markdown。打开已有文件直接阅读，按 **Ctrl+E** 编辑原文。新建窗口默认是空白编辑页。关闭最后一扇窗口即退出。
+Leaf 是一款轻量的原生 Markdown 阅读器和源码编辑器。每个窗口只打开一份文件。打开文档直接阅读，按 **Ctrl+E** 编辑原文，按 **Ctrl+S** 保存。
+
+[下载最新版本](https://github.com/Ximiaw/Leaf/releases/latest) · [快捷键](#快捷键) · [从源码构建](#从源码构建) · [测试与性能](TESTING.md)
+
+## 下载与运行
+
+[v0.1.0](https://github.com/Ximiaw/Leaf/releases/tag/v0.1.0) 提供两种 Linux x86-64 版本，都可以离线使用，无需安装编译器或 mcpp。
+
+| 下载 | 适合的场景 |
+| --- | --- |
+| [单文件版](https://github.com/Ximiaw/Leaf/releases/download/v0.1.0/leaf-0.1.0-x86_64-linux-gnu) · 26.5 MiB | 只需复制一个文件。首次启动会把约 82 MiB 的程序和运行库解压到用户缓存，缓存所在分区需允许执行程序。 |
+| [便携压缩包](https://github.com/Ximiaw/Leaf/releases/download/v0.1.0/leaf-0.1.0-x86_64-unknown-linux-gnu.tar.gz) · 30.6 MiB | 适合长期使用。解压即用，附带设置默认打开方式的脚本。迁移时复制整个目录。 |
+
+### 单文件版
+
+在下载目录中赋予执行权限，然后启动 Leaf。
+
+```sh
+chmod +x leaf-0.1.0-x86_64-linux-gnu
+./leaf-0.1.0-x86_64-linux-gnu
+```
+
+### 便携版与默认打开方式
+
+把压缩包放到希望长期存放 Leaf 的位置，再解压运行。
+
+```sh
+tar -xzf leaf-0.1.0-x86_64-unknown-linux-gnu.tar.gz
+cd leaf-0.1.0-x86_64-unknown-linux-gnu
+./leaf
+```
+
+要让文件管理器用 Leaf 打开 Markdown，在解压后的目录中选择以下一种操作。
+
+- 执行 `./bin/register.sh`，将 Leaf 添加到“打开方式”列表。
+- 执行 `./bin/register.sh --default`，同时将 Leaf 设为当前用户的 Markdown 默认应用。此操作需要 `xdg-mime`。
+
+脚本会记录程序的绝对路径。移动便携目录后，请在新位置重新执行所选命令。
+
+**系统要求**　已在 Debian 13.8 和 X11 上测试。需要 Linux x86-64 图形桌面、系统字体和兼容的运行库。发行包包含 Qt 6、XCB、Wayland 客户端及常用输入法和图片插件，所需的最高符号版本为 `GLIBC_2.39` 和 `GLIBCXX_3.4.30`。旧系统可尝试从源码构建。中文推荐 Noto Serif CJK SC 和 Noto Sans CJK SC，输入中文需启用系统输入法。Wayland 和 Windows 尚未实机验证。
 
 ## 使用
 
-Linux x86-64 提供单文件和便携目录两种形式，均无需安装编译器、mcpp 或其他开发工具。
+直接启动会打开空白编辑页。可以按 **Ctrl+O** 选择文件，也可以把一个 Markdown 文件拖进窗口。关闭最后一个窗口时，Leaf 随即退出。
 
-| 选择 | 用法 |
-| --- | --- |
-| 单文件 `dist/leaf` | 复制这一个文件，保留可执行权限即可使用。首次启动会把约 82 MiB 运行库与程序展开到用户缓存 `$XDG_CACHE_HOME/mcpp/single-file/`，默认位于 `~/.cache`。缓存分区需要允许执行 |
-| 便携包 `dist/leaf-0.1.0-x86_64-unknown-linux-gnu.tar.gz` | 解压后运行目录中的 `./leaf` 或 `bin/leaf`。整体搬移目录即可，不需要首次解包缓存。需要文件关联时推荐这一版 |
+以下命令在便携版解压目录中运行。单文件版使用相同参数，将 `./leaf` 换成下载的可执行文件名即可。
 
 ```sh
-./leaf
-./leaf README.md
-./leaf /path/to/document.md
-./leaf --read novel.md
-./leaf --edit notes.md
-./leaf -- -name.md
+./leaf README.md          # 默认阅读
+./leaf --read README.md   # 指定阅读模式
+./leaf --edit README.md   # 直接编辑源码
 ```
 
-也可将单个本地文件拖到窗口。右下角的菜单和文档右键菜单包含全部常用操作。点左下角切换模式，点击字号恢复默认值。标题中的星号表示尚未保存。阅读视图不会写文件，主动保存未提交的编辑会先回到源码视图。
+如果文件名以短横线开头，在文件名前加 `--`，例如 `./leaf -- -name.md`。
 
-**关联文件**　在解压目录中执行 `./bin/register.sh` 添加“打开方式”，或执行 `./bin/register.sh --default` 将 Leaf 设为 Markdown 的默认应用。仅修改当前用户的桌面条目及所选关联，默认关联需要 xdg-mime。路径中允许空格。移动目录后重新执行。也可在文件管理器直接选择单文件版打开 .md。程序本身不会自动更改关联。
-
-**运行环境**　实测 Debian 13.8、X11。包中带 Qt 6、XCB、Wayland 客户端、常用图像和输入法插件。需 Linux x86-64 图形桌面、系统动态加载器、glibc、libgcc_s、libstdc++ 以及字体。该构建的库引用最高达 GLIBC_2.39 和 GLIBCXX_3.4.30，旧系统建议在目标环境重编译。中文推荐 Noto Serif CJK SC、Noto Sans CJK SC 和 Noto Sans Mono CJK SC。中文组词需桌面输入法服务。未实机验证 Wayland、Windows 或其他发行版。
+右键菜单和窗口右下角的菜单都可切换主题、行号和状态栏。点击左下角切换阅读与编辑，点击字号恢复默认大小。专注模式保留窗口边框，全屏模式会隐藏标题栏。Leaf 只在系统用户配置目录中保存窗口位置、主题、字号等偏好。
 
 ## 快捷键
 
 | 操作 | 键位 |
 | --- | --- |
-| 新窗口、打开、保存、另存为、关闭 | Ctrl+N、Ctrl+O、Ctrl+S、Ctrl+Shift+S、Ctrl+W |
-| 阅读与源码编辑互切 | Ctrl+E |
-| 查找、下一个、上一个 | Ctrl+F、F3、Shift+F3 |
-| 替换、跳转行 | Ctrl+H、Ctrl+G |
+| 新建窗口、打开、保存、另存为、关闭 | Ctrl+N、Ctrl+O、Ctrl+S、Ctrl+Shift+S、Ctrl+W |
+| 切换阅读与编辑 | Ctrl+E |
+| 查找、下一处、上一处 | Ctrl+F、F3、Shift+F3 |
+| 替换、跳转到行 | Ctrl+H、Ctrl+G |
 | 撤销、重做 | Ctrl+Z、Ctrl+Shift+Z |
 | 复制、剪切、粘贴、全选 | Ctrl+C、Ctrl+X、Ctrl+V、Ctrl+A |
-| 放大、缩小、重置 | Ctrl++ 或 Ctrl+=、Ctrl+-、Ctrl+0，也支持 Ctrl+滚轮 |
-| 翻页、首尾 | PageUp / PageDown、Home / End，阅读时也可用空格和 Shift+空格 |
-| 专注、全屏、退出临时操作 | F8、F11、Esc |
+| 放大、缩小、重置字号 | Ctrl++ 或 Ctrl+=、Ctrl+-、Ctrl+0，也支持 Ctrl+滚轮 |
+| 阅读时向下翻页、向上翻页 | 空格、Shift+空格，也可使用 PageDown、PageUp |
+| 阅读时跳至开头、末尾 | Home、End |
+| 专注模式、全屏、退出当前操作 | F8、F11、Esc |
 
-“显示”菜单提供跟随系统、浅色、深色、行号与状态栏。专注模式保留系统窗口边框并收起状态栏，全屏还隐藏标题栏。查找为忽略大小写的文本匹配。替换、跳转行会进入源码视图。Linux 配置在 `$XDG_CONFIG_HOME/Leaf/Leaf.conf`（默认 `~/.config/Leaf/Leaf.conf`），仅记窗口几何、主题、字号、行号和状态栏。
+查找忽略大小写。替换和跳转到行会切换到源码编辑模式。
 
-## 读写与边界
+## 阅读与编辑
 
-- 使用 [MD4C](https://github.com/mity/md4c) 的 CommonMark 解析器，启用表格、任务、删除线、脚注和自动链接。Qt 原生排版，引用、代码块、行内代码、列表、链接和本地图片离线可用。原始 HTML 按文本显示，不执行脚本，不访问远程图片。手动点击 HTTP、HTTPS 和 mailto 链接交给系统。数学公式保留源码，未加入排版引擎。
-- 阅读时按可见区域排版，最多保留 128 个布局块和约 32 MiB 解码缓存。相对图片路径基于当前文件目录。图片超过 64 MiB 或 6400 万像素时显示替代文字。行内图片按单独一行排版。复杂表格、嵌套列表、脚注及标题锚点可能与浏览器不同。代码采用轻量关键词着色，不提供完整的语言语法分析。
-- 编辑器保留纯文本、选区和撤销栈。视图切换依据 UTF-16 偏移定位。若渲染文字跨过不可见标记，优先保留位置并取消有歧义的选区。代码块和超长段落的可见行首可能略有偏差。超过 16,384 个 UTF-16 单元的源码行省略行内着色。极长单行编辑比普通分段文档慢，见[测试报告](TESTING.md)。
-- 只接收合法 UTF-8，保留 BOM、空格、空行、末尾换行、YAML 和未识别语法。源码与原始字节分开保存。标准 LF、CRLF、CR 原样延续，混合行尾按未变的唯一行定位，重复行重排时按原顺序及主要风格推断。Qt 的保留字符 U+FDD0、U+FDD1 或无法无损装入编辑器的内容只允许阅读。
-- 监视文件和父目录。外部修改、删除、移动或符号链接改指时可重新打开或另存为。写入前逐字节核验磁盘快照，暂存并同步后、原子替换前再核验一次。使用 [QSaveFile](https://doc.qt.io/qt-6/qsavefile.html)，禁止退回原地覆盖。写入失败时编辑内容仍在。非协作式外部写入者仍可能在最终检查和重命名之间竞争。
-- 保存针对符号链接指向的实际文件，尝试保留普通权限位。原子替换可能拆开硬链接，无法保证保留属主、ACL 或扩展属性。异常退出保护已保存原件，不建立自动草稿或恢复数据库，未保存的改动可能丢失。没有针对突然断电做持久化保证。
+- **Markdown 支持**　使用 [MD4C](https://github.com/mity/md4c) 解析 CommonMark、表格、任务列表、删除线、脚注和自动链接。支持代码高亮和本地图片。图片路径相对于当前文档解析。
+- **离线阅读**　原始 HTML 以文本显示，文档中的脚本不会执行，远程图片不会自动加载。点击网页或邮件链接时交给系统默认应用打开。
+- **长文档**　按可见区域排版。切换模式时尽量保留位置、选区和撤销历史。超长段落可能影响折行和输入速度。具体测量见[测试报告](TESTING.md)。
+- **显示限制**　数学公式保留源码。图片单独成行，超过 64 MiB 或 6400 万像素的图片显示替代文字。复杂表格、嵌套列表、脚注和标题锚点的显示可能与浏览器不同。
+
+## 文件与保存
+
+Leaf 直接编辑 UTF-8 原文，保留 BOM、空格、空行、YAML Front Matter 和未知 Markdown 语法。仅阅读或对未修改的原文件按保存，都不会重写文件。标题栏的星号表示有未保存的修改。
+
+- **只读保护**　如果文档含有 Qt 保留字符 U+FDD0、U+FDD1，或编辑器无法无损载入原文，Leaf 会保留阅读模式。
+- **换行**　保留 LF、CRLF 或 CR。对于混合换行，优先按未改动的行匹配原始行尾。重复行重排后，部分行尾需要根据原顺序和主要换行风格推断。
+- **外部修改**　文件被修改、移动或删除时，Leaf 会提示。若要保留当前编辑，请先另存为其他文件。保存失败时，编辑内容仍留在窗口中。
+- **原子保存**　保存前核对磁盘内容，先将数据写入临时文件，再用 [QSaveFile](https://doc.qt.io/qt-6/qsavefile.html) 替换目标。对于符号链接，写入实际目标并保留链接。
+- **限制**　原子替换可能拆开硬链接，无法保证保留属主、ACL 或扩展属性。其他程序仍可能在最后一次检查与替换之间写入。Leaf 不创建自动恢复草稿，异常退出可能丢失尚未保存的编辑。
 
 ## 从源码构建
 
-本次验证使用 [mcpp](https://github.com/mcpp-community/mcpp) 2026.12.24.1、其自带工具链 LLVM 23.1.3、C++23 Modules 和 `import std`。系统提供 Qt Widgets 6.8.2、pkg-config、qmake6。Debian 上对应开发包为 qt6-base-dev、qmake6、pkg-config。完整打包还使用 libqt6gui6、qt6-wayland、qt6-translations-l10n、qt6-svg-plugins、fcitx5-frontend-qt6 等提供的本机插件。可选插件缺失时相应功能受限。当前 build.mcpp 针对 Linux ELF。
+项目使用 C++23 Modules 和 `import std`，由 [mcpp](https://github.com/mcpp-community/mcpp) 构建。已验证的环境为 mcpp 2026.12.24.1、LLVM 23.1.3 和 Qt Widgets 6.8.2。当前[构建脚本](build.mcpp) 面向 Linux ELF。
+
+在 Debian 上准备 Qt 开发包 `qt6-base-dev`、`qmake6` 和 `pkg-config`，确保 `mcpp` 已在 `PATH` 中。从仓库根目录运行以下命令。
 
 ```sh
-# 若 mcpp 安装在默认用户目录
-export PATH="$HOME/.mcpp:$PATH"
-mcpp --version
-mcpp toolchain list
-pkg-config --modversion Qt6Widgets
 mcpp build
-mcpp run
-mcpp run -- --read README.md
 mcpp test
-mcpp pack
-mcpp pack --pkg-format single-file
+mcpp run -- --read README.md
 ```
 
-唯一顶层构建系统是 mcpp。初次解析需索引、工具链和包缓存，缓存就绪后可加 `--offline`。打包输出在 `target/dist/`。单文件打包器会另取它自己的 zstd 和 OS 模块。可用 `mcpp --agent-skill-doc`、`mcpp build --agent-skill-doc`、`mcpp pack --agent-skill-doc` 查看与本地版本一致的说明。
+制作便携包或单文件版时，选择对应的打包命令。命令结束时会打印生成文件的位置。
 
-- 经 `mcpp search` 和 `mcpp info` 确认，索引中的模块包装 mcpplibs.mwrap.md4c 最高为 0.5.3.1。为使用原生脚注回调，采用 compat.md4c 0.6.0，启用 html 特性以复用实体表。链接脚本隔离 md_parse，避免与系统 Qt 的旧版 MD4C 互相覆盖。
-- 索引中的 xim:qt-base 6.11.1 为工具与运行环境包。本机已有 Qt 6.8.2 SDK、输入法及桌面插件，直接通过 pkg-config 链接。mcpp 的 LLVM 使用 libc++，Qt 使用 libstdc++，模块间使用 Qt 类型，避免通过 Qt 边界传递 C++ 标准库类型或 RTTI。
-- 沿用初始工程的 mcpplibs.mtest 0.11.3，只用于测试。本版 mcpp 生成的 v2 lock 文件不含开发依赖，按清单约束重新解析。项目清单和锁文件都已纳入 Git。
+```sh
+mcpp pack                           # 便携压缩包
+mcpp pack --pkg-format single-file  # 单文件版
+```
 
-核心源码在 [src](src/)，分别负责文件快照、Markdown 解析、阅读布局、原生编辑和窗口交互。项目使用 [Apache-2.0](LICENSE)，MD4C 采用 [MIT 许可](resources/MD4C-LICENSE.md)。打包工具未自动识别 MD4C 上游的嵌套许可文件，build.mcpp 已将它随包放在 bin 目录。第三方运行库各自沿用原许可。
+首次构建需获取工具链、包索引和依赖，缓存齐全后可加 `--offline`。打包时会从本机 Qt 安装中收集插件和翻译。若要支持 Wayland、SVG、中文界面翻译或 Fcitx 5，请安装对应的 `qt6-wayland`、`qt6-svg-plugins`、`qt6-translations-l10n` 和 `fcitx5-frontend-qt6`。
+
+依赖见[项目清单](mcpp.toml)和[锁文件](mcpp.lock)。Markdown 解析使用 `compat.md4c` 0.6.0，测试使用 `mcpplibs.mtest` 0.11.3。核心代码在 [src](src/)，测试用例在 [tests](tests/)。
+
+## 许可
+
+Leaf 使用 [Apache-2.0](LICENSE)，MD4C 使用 [MIT 许可](resources/MD4C-LICENSE.md)。发行版另附[第三方许可](https://github.com/Ximiaw/Leaf/releases/download/v0.1.0/leaf-0.1.0-licenses.tar.gz)和 [SHA-256 校验值](https://github.com/Ximiaw/Leaf/releases/download/v0.1.0/SHA256SUMS)。
