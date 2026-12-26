@@ -8,4 +8,4 @@ Icon=leaf
 Terminal=false
 Categories=Utility;TextEditor;
 MimeType=text/markdown;text/x-markdown;
-StartupNotify=false
+StartupNotify=true

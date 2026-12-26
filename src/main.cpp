@@ -36,5 +36,10 @@ int main(int argc, char** argv) {
     }
     if (files.isEmpty() && cli.isSet("read")) window->switchMode();
     window->show();
+    // Ask the X11 window manager once. Wayland uses the launcher's activation token.
+    if (!files.isEmpty() && app.platformName() == "xcb") {
+        window->raise();
+        window->activateWindow();
+    }
     return app.exec();
 }
