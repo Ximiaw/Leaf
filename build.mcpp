@@ -1,0 +1,24 @@
+// Qt Widgets is provided by the desktop SDK. No moc, uic or separate build step.
+#include <cstdio>
+import std;
+import mcpp;
+
+int main() {
+    auto pipe = popen("PKG_CONFIG_ALLOW_SYSTEM_LIBS=1 pkg-config --cflags --libs 'Qt6Widgets >= 6.5'", "r");
+    if (!pipe) return 1;
+    char line[4096];
+    while (std::fgets(line, sizeof line, pipe)) {
+        std::istringstream args(line);
+        for (std::string flag; args >> flag;) {
+            if (flag.starts_with("-l")) mcpp::link_lib(flag.c_str() + 2);
+            else if (flag.starts_with("-L")) {
+                mcpp::link_search(flag.c_str() + 2);
+                mcpp::link_flag(("-Wl,-rpath," + flag.substr(2)).c_str());
+            } else mcpp::cxxflag(flag.c_str());
+        }
+    }
+    // QtGui also loads an older MD4C. Keep our parser private.
+    mcpp::rerun_if_changed("resources/symbols.map");
+    mcpp::link_flag(("-Wl,--version-script=" + std::string(mcpp::manifest_dir()) + "/resources/symbols.map").c_str());
+    return pclose(pipe) == 0 ? 0 : 1;
+}

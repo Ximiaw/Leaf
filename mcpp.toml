@@ -1,8 +1,12 @@
 [package]
-name        = "Leaf"
+name        = "leaf"
 version     = "0.1.0"
-description = "A modular C++23 package"
+description = "A quiet native Markdown reader and source editor"
 license     = "Apache-2.0"
+requires    = [{ layer = "mcpp:c++-abi=libstdc++", visibility = "private" }]
+
+[dependencies]
+compat.md4c = { version = "0.6.0", features = ["html"] }
 
 [dev-dependencies]
 mcpplibs.mtest = "0.11.3"
