@@ -1,17 +1,36 @@
 #include <QApplication>
-#include "editor.hpp"
+#include <QCommandLineParser>
+#include <QLibraryInfo>
+#include <QTranslator>
 import std;
+import leaf.window;
 
 int main(int argc, char** argv) {
     QApplication app(argc, argv);
-    QApplication::setApplicationName("Leaf");
-    if (app.arguments().contains("--version")) {
-        std::println("Leaf 0.1.0 • Qt {}", qVersion());
-        return 0;
+    app.setOrganizationName("Leaf");
+    app.setApplicationName("Leaf");
+    app.setApplicationVersion("0.1.0");
+    app.setDesktopFileName("leaf");
+    QTranslator translator;
+    if (translator.load("qtbase_zh_CN", QLibraryInfo::path(QLibraryInfo::TranslationsPath)))
+        app.installTranslator(&translator);
+    QCommandLineParser cli;
+    cli.setApplicationDescription("Leaf · Markdown 阅读与编辑");
+    cli.addHelpOption();
+    cli.addVersionOption();
+    cli.addOption({"read", "以阅读模式打开"});
+    cli.addOption({"edit", "以编辑模式打开"});
+    cli.addPositionalArgument("file", "UTF-8 Markdown 文件", "[file]");
+    cli.process(app);
+    auto files = cli.positionalArguments();
+    if (files.size() > 1 || (cli.isSet("read") && cli.isSet("edit"))) cli.showHelp(2);
+    auto window = new leaf::Window;
+    window->setAttribute(Qt::WA_DeleteOnClose);
+    if (!files.isEmpty() && !window->open(files.front(), cli.isSet("edit"))) {
+        delete window;
+        return 1;
     }
-    leaf::Editor editor;
-    editor.styleEditor(false, 17, false);
-    editor.resize(940, 720);
-    editor.show();
+    if (files.isEmpty() && cli.isSet("read")) window->switchMode();
+    window->show();
     return app.exec();
 }
