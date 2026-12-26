@@ -3,9 +3,7 @@ module;
 #include <QApplication>
 #include <QCache>
 #include <QClipboard>
-#include <QFileInfo>
 #include <QFontDatabase>
-#include <QImageReader>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QRegularExpression>
@@ -18,6 +16,7 @@ module;
 
 export module leaf.reader;
 import std;
+import leaf.images;
 import leaf.links;
 import leaf.markdown;
 
@@ -39,19 +38,24 @@ class Reader final : public QAbstractScrollArea {
         std::vector<Run> runs;
         QRect box;
     };
+    struct Target {
+        QString url;
+        bool loadImage = false;
+        bool operator==(const Target&) const = default;
+    };
     QList<Block> blocks;
     QList<Row> rows;
     QList<int> sources;
     QString plain, folder;
     QCache<int, Page> pages{128};
-    QCache<QString, QImage> pictures{32768};
+    Pictures pictures;
     QList<int> sums;
     static constexpr int group = 128;
     int total = 0, width = 0, em = 19, anchor = 0, caret = 0;
     bool night = false;
     QColor ink, accent, faint, muted, surface;
     QFont body, fixed, heading;
-    QString pressed;
+    Target pressed;
     QTimer drag;
     QPoint pointer;
 
@@ -105,21 +109,6 @@ class Reader final : public QAbstractScrollArea {
         reveal(pos);
         viewport()->update();
     }
-    QImage picture(const QString& url) {
-        if (auto found = pictures.object(url)) return *found;
-        QFileInfo info(localPath(QUrl(url), folder));
-        if (!info.isFile() || info.size() > 64 * 1024 * 1024) return {};
-        QImageReader input(info.absoluteFilePath());
-        input.setAutoTransform(true);
-        auto size = input.size();
-        if (!size.isValid() || qint64(size.width()) * size.height() > 64000000) return {};
-        if (size.width() > 1800 || size.height() > 1800)
-            input.setScaledSize(size.scaled(1800, 1800, Qt::KeepAspectRatio));
-        QImage image = input.read();
-        pictures.insert(url, new QImage(image), 1 + image.sizeInBytes() / 1024);
-        return image;
-    }
-
     QList<QTextLayout::FormatRange> codeColors(const QString& text, const QString& lang) const {
         static const QRegularExpression tokens(R"leaf((//[^\n]*|/\*[\s\S]*?\*/|#[^\n]*)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\b(\d+(?:\.\d+)?|true|false|null|nullptr|None|True|False)\b|\b(auto|const|constexpr|class|struct|int|float|char|void|unsigned|bool|include|using|if|else|for|while|return|break|switch|case|try|catch|throw|public|private|let|fn|def|function|from|import|export|module|var|in|async|await|new|echo|SELECT|FROM|WHERE)\b)leaf");
         QList<QTextLayout::FormatRange> ranges;
@@ -199,7 +188,7 @@ class Reader final : public QAbstractScrollArea {
             if (s.start >= end) break;
             if (!(s.flags & Image) || s.start < start) continue;
             if (start < s.start) y += typeset(p, b, start, s.start-start, x, y, w, align);
-            auto image = picture(s.src);
+            auto image = pictures.get(s.src, folder);
             QSize size(w, em*2);
             if (!image.isNull()) {
                 size = image.size().scaled(image.size().boundedTo({w, em*32}), Qt::KeepAspectRatio);
@@ -257,6 +246,35 @@ class Reader final : public QAbstractScrollArea {
         return *p;
     }
 
+    void drawImage(QPainter& painter, const Run& run, const Span& span) {
+        if (!viewport()->rect().intersects(painter.worldTransform().mapRect(run.rect))) return;
+        if (auto image = pictures.get(span.src, folder); !image.isNull()) {
+            pictures.keepVisible(span.src, image, run.rect.size() * viewport()->devicePixelRatioF());
+            painter.drawImage(run.rect, image);
+            return;
+        }
+        QString label = span.alt.isEmpty() ? "图片未加载" : span.alt;
+        painter.save();
+        painter.fillRect(run.rect, surface);
+        painter.setFont(body);
+        if (webUrl(QUrl(span.src))) {
+            painter.setPen(accent);
+            if (!pictures.enabled()) label = "点击加载本文网络图片";
+            else if (pictures.failed(span.src)) label = "加载失败，点击重试";
+            else {
+                label = "图片加载中…";
+                pictures.request(span.src, [this] {
+                    pages.clear(); // Replace placeholder sizes on the next paint.
+                    viewport()->update();
+                });
+            }
+            if (!span.alt.isEmpty()) label += " · " + span.alt;
+        }
+        painter.drawText(run.rect, Qt::AlignCenter,
+                         painter.fontMetrics().elidedText(label, Qt::ElideRight, run.rect.width()));
+        painter.restore();
+    }
+
     void draw(QPainter& painter, int i) {
         const auto& r = rows[i];
         const auto& b = blocks[r.block];
@@ -294,20 +312,11 @@ class Reader final : public QAbstractScrollArea {
                     selection.append({a,z-a,f});
                 }
                 run.layout->draw(&painter, run.rect.topLeft(), selection);
-            } else {
-                const auto& span = b.spans[run.image];
-                if (auto image = picture(span.src); !image.isNull()) {
-                    painter.drawImage(run.rect, image);
-                    continue;
-                }
-                painter.fillRect(run.rect, surface);
-                painter.setFont(body);
-                painter.drawText(run.rect, Qt::AlignCenter, span.alt.isEmpty() ? "图片未加载" : span.alt);
-            }
+            } else drawImage(painter, run, b.spans[run.image]);
         }
     }
 
-    int hit(QPoint point, QString* link = nullptr) {
+    int hit(QPoint point, Target* target = nullptr) {
         if (rows.isEmpty()) return 0;
         if (scroll() + point.y() >= total + margin()) return plain.size();
         int y = scroll() + point.y(), x = point.x() - origin();
@@ -323,7 +332,11 @@ class Reader final : public QAbstractScrollArea {
                 if ((run.rect.left() - p.box.left()) / cw != column) continue;
             }
             if (!run.layout) {
-                if (link && run.rect.contains(x, y)) *link = b.spans[run.image].url;
+                if (target && run.rect.contains(x, y)) {
+                    const auto& span = b.spans[run.image];
+                    if (!webUrl(QUrl(span.src)) || pictures.loaded(span.src)) target->url = span.url;
+                    else if (!pictures.enabled() || pictures.failed(span.src)) *target = {span.src, true};
+                }
                 offset = run.start + (y > run.rect.bottom());
                 if (y <= run.rect.bottom()) break;
                 continue;
@@ -333,11 +346,11 @@ class Reader final : public QAbstractScrollArea {
                 if (y < run.rect.top() + line.y() + line.height()) {
                     int dx = x - run.rect.x();
                     offset = run.start + line.xToCursor(dx);
-                    if (link && line.naturalTextRect().contains(dx, y - run.rect.top())) {
+                    if (target && line.naturalTextRect().contains(dx, y - run.rect.top())) {
                         int idx = run.start + line.xToCursor(dx, QTextLine::CursorOnCharacter);
                         for (const auto& s : b.spans)
                             if ((s.flags & Link) && s.start <= idx && idx < s.start + s.length)
-                                *link = s.url;
+                                target->url = s.url;
                     }
                     return r.position + offset - r.begin;
                 }
@@ -391,6 +404,7 @@ protected:
             painter.restore();
             y += rows[i++].height;
         }
+        pictures.finishPaint();
         updateRange();
     }
     void resizeEvent(QResizeEvent* event) override {
@@ -400,7 +414,7 @@ protected:
     }
     void mousePressEvent(QMouseEvent* e) override {
         if (e->button() != Qt::LeftButton) return;
-        pressed.clear();
+        pressed = {};
         caret = hit(e->pos(), &pressed);
         if (!(e->modifiers() & Qt::ShiftModifier)) anchor = caret;
         viewport()->update();
@@ -416,9 +430,9 @@ protected:
     }
     void mouseMoveEvent(QMouseEvent* e) override {
         pointer = e->pos();
-        QString link;
-        int pos = hit(pointer, &link);
-        viewport()->setCursor(link.isEmpty() ? Qt::IBeamCursor : Qt::PointingHandCursor);
+        Target target;
+        int pos = hit(pointer, &target);
+        viewport()->setCursor(target.url.isEmpty() ? Qt::IBeamCursor : Qt::PointingHandCursor);
         if (e->buttons() & Qt::LeftButton) {
             caret = pos;
             if (!viewport()->rect().contains(pointer)) drag.start();
@@ -428,12 +442,17 @@ protected:
     }
     void mouseReleaseEvent(QMouseEvent* e) override {
         drag.stop();
-        if (e->button() == Qt::LeftButton && !pressed.isEmpty() && caret == anchor) {
-            QString link;
-            hit(e->pos(), &link);
-            if (link == pressed) follow(link);
+        if (e->button() == Qt::LeftButton && !pressed.url.isEmpty() && caret == anchor) {
+            Target target;
+            hit(e->pos(), &target);
+            if (target == pressed) {
+                if (target.loadImage) {
+                    pictures.enable(target.url);
+                    viewport()->update();
+                } else follow(target.url);
+            }
         }
-        pressed.clear();
+        pressed = {};
     }
     void keyPressEvent(QKeyEvent* e) override {
         if (e->matches(QKeySequence::Copy)) copy();
@@ -492,7 +511,8 @@ public:
         blocks = parse(text);
         folder = dir;
         anchor = caret = 0;
-        pictures.clear();
+        pressed = {};
+        pictures.reset();
         rows.clear();
         sources.clear();
         plain.clear();

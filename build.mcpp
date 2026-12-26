@@ -4,7 +4,7 @@ import std;
 import mcpp;
 
 int main() {
-    auto pipe = popen("PKG_CONFIG_ALLOW_SYSTEM_LIBS=1 pkg-config --cflags --libs 'Qt6Widgets >= 6.5'", "r");
+    auto pipe = popen("PKG_CONFIG_ALLOW_SYSTEM_LIBS=1 pkg-config --cflags --libs 'Qt6Widgets >= 6.5' Qt6Network", "r");
     if (!pipe) return 1;
     char line[4096];
     while (std::fgets(line, sizeof line, pipe)) {
@@ -17,10 +17,25 @@ int main() {
             } else mcpp::cxxflag(flag.c_str());
         }
     }
+    if (pclose(pipe) != 0) return 1;
+    // On Debian libproxy's backend has a private RUNPATH. With mcpp's
+    // development loader it cannot inherit our system Qt search path.
+    // Link its prerequisites directly, using the installed SONAMEs.
+    auto proxy = popen("lib=$(pkg-config --variable=libdir Qt6Network); "
+                       "for backend in \"$lib\"/libproxy/libpxbackend-*.so; do "
+                       "test -f \"$backend\" && objdump -p \"$backend\"; done "
+                       "| awk '$1 == \"NEEDED\" {print $2}'", "r");
+    if (!proxy) return 1;
+    while (std::fgets(line, sizeof line, proxy)) {
+        std::string name;
+        std::istringstream(line) >> name;
+        if (name != "libc.so.6")
+            mcpp::link_flag(("-Wl,--push-state,--no-as-needed,-l:" + name + ",--pop-state").c_str());
+    }
+    if (pclose(proxy) != 0) return 1;
     // QtGui also loads an older MD4C. Keep our parser private.
     mcpp::rerun_if_changed("resources/symbols.map");
     mcpp::link_flag(("-Wl,--version-script=" + std::string(mcpp::manifest_dir()) + "/resources/symbols.map").c_str());
-    if (pclose(pipe) != 0) return 1;
     for (auto file : {"MD4C-LICENSE.md", "leaf.svg", "leaf.desktop", "register.sh"})
         mcpp::deploy(("resources/" + std::string(file)).c_str(), ".");
 
@@ -43,7 +58,8 @@ int main() {
             "platforminputcontexts/libibusplatforminputcontextplugin.so",
             "platforminputcontexts/libfcitx5platforminputcontextplugin.so",
             "platforminputcontexts/libcomposeplatforminputcontextplugin.so",
-            "imageformats/libqgif.so", "imageformats/libqjpeg.so", "imageformats/libqsvg.so"}) {
+            "imageformats/libqgif.so", "imageformats/libqjpeg.so", "imageformats/libqsvg.so",
+            "imageformats/libqwebp.so", "tls/libqopensslbackend.so"}) {
         auto path = plugins / file;
         auto to = std::filesystem::path("plugins") / path.parent_path().filename();
         if (std::filesystem::exists(path)) mcpp::deploy(path.c_str(), to.c_str());

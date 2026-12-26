@@ -1,8 +1,7 @@
-#include <QApplication>
+#include "reader_input.hpp"
 #include <QElapsedTimer>
 #include <QFile>
 #include <QImage>
-#include <QMouseEvent>
 #include <QScrollBar>
 #include <QTemporaryDir>
 #include <QThread>
@@ -13,14 +12,6 @@ import leaf.reader;
 using namespace mcpplibs::mtest;
 
 namespace {
-void click(QWidget* view, QPoint point) {
-    for (auto type : {QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
-        QMouseEvent event(type, point, view->mapToGlobal(point), Qt::LeftButton,
-                          type == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton, {});
-        QApplication::sendEvent(view, &event);
-    }
-}
-
 // Capture argv from the actual detached process without opening desktop apps.
 void checkLaunch(const QString& log, const QStringList& args) {
     QFile file(log);
@@ -84,6 +75,10 @@ UTest links{"linked table images, anchors and detached document and web links", 
     leaf::Reader view;
     view.resize(600, 420);
     view.show();
+    view.render("[打开网页](https://example.test/page?name=leaf&amp;lang=zh)", {});
+    QApplication::processEvents();
+    click(view.viewport(), {42, 55});
+    checkLaunch(log, {"https://example.test/page?name=leaf&lang=zh"});
     view.render("|图片|说明|\n|--|--|\n"
                 "|[![图](示例%20图.png)](https://example.test/a%20b?x=1&amp;y=2#test)|说明|\n\n"
                 "[跳转](#目标)\n\n" + QString("段落\n\n").repeated(30) + "# 目标\n\n末尾", dir.path());
@@ -95,7 +90,7 @@ UTest links{"linked table images, anchors and detached document and web links", 
     if (point.y() >= shot.height()) return;
     expect(shot.pixelColor(shot.width()*3/4, point.y()) != QColor(Qt::red));
     point.ry() += 3;
-    click(view.viewport(), (point / shot.devicePixelRatio()));
+    click(view.viewport(), point / shot.devicePixelRatio());
     checkLaunch(log, {"https://example.test/a%20b?x=1&y=2#test"});
     expect(view.verticalScrollBar()->value() == 0);
     view.goToAnchor("目标");

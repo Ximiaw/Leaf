@@ -536,6 +536,7 @@ public:
         loaded = false;
         stale = true;
         savedTop = savedScroll = priorStart = priorEnd = 0;
+        if (edit) reader->render({}, {}); // Cancel downloads for the previous file.
         if (!edit || !switchToEditor()) switchToReader(0);
         updateTitle();
         updateStatus();
