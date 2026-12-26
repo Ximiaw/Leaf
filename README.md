@@ -1,27 +1,27 @@
 # Leaf
 
-Leaf 是一款轻量的原生 Markdown 阅读器和源码编辑器。每个窗口只打开一份文件。打开文档直接阅读，按 **Ctrl+E** 编辑原文，按 **Ctrl+S** 保存。
+Leaf 是一款面向 Linux 桌面的轻量 Markdown 阅读器和源码编辑器。每个窗口打开一份文件，默认进入阅读模式。按 **Ctrl+E** 切换到源码，按 **Ctrl+S** 保存。
 
-[下载最新版本](https://github.com/Ximiaw/Leaf/releases/latest) · [快捷键](#快捷键) · [从源码构建](#从源码构建) · [测试与性能](TESTING.md)
+[下载最新版](https://github.com/Ximiaw/Leaf/releases/latest) · [图片与链接](#图片与链接) · [快捷键](#快捷键) · [从源码构建](#从源码构建) · [测试与性能](TESTING.md)
 
 ## 下载与运行
 
-当前源码版本为 **0.3.1**。要使用实时主题切换、图片查看和独立进程跳转，请按[构建说明](#从源码构建)生成新版。下方下载链接仍指向已发布的 0.1.0。
+[Leaf v0.3.2](https://github.com/Ximiaw/Leaf/releases/tag/v0.3.2) 提供两种 **Linux x86-64** 发行包，都可离线阅读，无需安装 Qt、编译器或 mcpp。当前没有 Windows 版。
 
-[v0.1.0](https://github.com/Ximiaw/Leaf/releases/tag/v0.1.0) 提供两种 Linux x86-64 版本，都可以离线使用，无需安装编译器或 mcpp。
-
-| 下载 | 适合的场景 |
+| 下载 | 如何选择 |
 | --- | --- |
-| [单文件版](https://github.com/Ximiaw/Leaf/releases/download/v0.1.0/leaf-0.1.0-x86_64-linux-gnu) · 26.5 MiB | 只需复制一个文件。首次启动会把约 82 MiB 的程序和运行库解压到用户缓存，缓存所在分区需允许执行程序。 |
-| [便携压缩包](https://github.com/Ximiaw/Leaf/releases/download/v0.1.0/leaf-0.1.0-x86_64-unknown-linux-gnu.tar.gz) · 30.6 MiB | 适合长期使用。解压即用，附带设置默认打开方式的脚本。迁移时复制整个目录。 |
+| [单文件版](https://github.com/Ximiaw/Leaf/releases/download/v0.3.2/leaf-0.3.2-x86_64-linux-gnu) · 约 34 MiB | 只需复制一个文件。首次运行会解压约 106 MiB 到用户缓存，缓存所在分区需允许执行程序。 |
+| [便携压缩包](https://github.com/Ximiaw/Leaf/releases/download/v0.3.2/leaf-0.3.2-x86_64-unknown-linux-gnu.tar.gz) · 约 40 MiB | 适合长期使用，可注册桌面图标和文件关联。解压即用，迁移时复制整个目录。 |
+
+需要校验下载文件时，将 [SHA256SUMS](https://github.com/Ximiaw/Leaf/releases/download/v0.3.2/SHA256SUMS) 放在同一目录，执行 `sha256sum --check --ignore-missing SHA256SUMS`。
 
 ### 单文件版
 
 在下载目录中赋予执行权限，然后启动 Leaf。
 
 ```sh
-chmod +x leaf-0.1.0-x86_64-linux-gnu
-./leaf-0.1.0-x86_64-linux-gnu
+chmod +x leaf-0.3.2-x86_64-linux-gnu
+./leaf-0.3.2-x86_64-linux-gnu
 ```
 
 ### 便携版与默认打开方式
@@ -29,8 +29,8 @@ chmod +x leaf-0.1.0-x86_64-linux-gnu
 把压缩包放到希望长期存放 Leaf 的位置，再解压运行。
 
 ```sh
-tar -xzf leaf-0.1.0-x86_64-unknown-linux-gnu.tar.gz
-cd leaf-0.1.0-x86_64-unknown-linux-gnu
+tar -xzf leaf-0.3.2-x86_64-unknown-linux-gnu.tar.gz
+cd leaf-0.3.2-x86_64-unknown-linux-gnu
 ./leaf
 ```
 
@@ -41,7 +41,7 @@ cd leaf-0.1.0-x86_64-unknown-linux-gnu
 
 脚本会记录程序的绝对路径。移动便携目录后，请在新位置重新执行所选命令。
 
-**系统要求**　已在 Debian 13.8 和 X11 上测试。需要 Linux x86-64 图形桌面、系统字体和兼容的运行库。发行包包含 Qt 6、XCB、Wayland 客户端及常用输入法和图片插件，所需的最高符号版本为 `GLIBC_2.39` 和 `GLIBCXX_3.4.30`。旧系统可尝试从源码构建。中文推荐 Noto Serif CJK SC 和 Noto Sans CJK SC，输入中文需启用系统输入法。Wayland 和 Windows 尚未实机验证。
+**系统要求**　需要 Linux x86-64 图形桌面、系统字体和兼容的运行库。发行包包含 Qt 6、XCB、Wayland 客户端及常用输入法和图片插件，所需的最高符号版本为 `GLIBC_2.39` 和 `GLIBCXX_3.4.30`。旧系统可尝试[从源码构建](#从源码构建)。中文推荐 Noto Serif CJK SC 和 Noto Sans CJK SC。已在 Debian 13 和 X11 环境验证，Wayland 尚未实机验证。
 
 ## 使用
 
@@ -50,18 +50,22 @@ cd leaf-0.1.0-x86_64-unknown-linux-gnu
 以下命令在便携版解压目录中运行。单文件版使用相同参数，将 `./leaf` 换成下载的可执行文件名即可。
 
 ```sh
-./leaf README.md          # 默认阅读
-./leaf --read README.md   # 指定阅读模式
-./leaf --edit README.md   # 直接编辑源码
-./leaf --anchor 快捷键 README.md  # 跳到标题（0.2.0）
-./leaf --image o.png      # 直接用 Leaf 查看图片（0.3.0）
+./leaf README.md                  # 默认阅读
+./leaf --read README.md           # 指定阅读模式
+./leaf --edit README.md           # 直接编辑源码
+./leaf --anchor 快捷键 README.md  # 跳到指定标题
+./leaf --image o.png              # 在独立窗口中查看图片
 ```
 
 如果文件名以短横线开头，在文件名前加 `--`，例如 `./leaf -- -name.md`。
 
-右键菜单和窗口右下角的菜单都可切换主题、行号和状态栏。点击左下角切换阅读与编辑，点击字号恢复默认大小。专注模式保留窗口边框，全屏模式会隐藏标题栏。Leaf 只在系统用户配置目录中保存窗口位置、主题、字号等偏好。
+### 显示与主题
 
-在 **显示** 菜单中选择 **跟随系统**、**浅色** 或 **深色**，所有已打开的文档窗口都会更新，无需重启。跟随系统时，Leaf 优先读取 Linux 桌面门户的颜色偏好，并在桌面切换深浅色时自动更新。门户不可用或没有指定偏好时，使用 Qt 的主题提示和调色板。手动选择浅色或深色后，桌面主题变化不会覆盖该选择。
+右键点击文档或点击窗口右下角的 **⋯**，在 **显示** 中选择 **跟随系统**、**浅色** 或 **深色**。主题会立即应用到所有已打开的文档窗口，无需重启。
+
+跟随系统时，Leaf 优先读取 Linux 桌面门户的颜色偏好。门户不可用或未指定偏好时，使用 Qt 的主题提示和调色板。手动选择浅色或深色后，桌面主题变化不会覆盖该选择。
+
+**显示** 菜单还可切换行号、状态栏、专注模式和全屏。点击左下角切换阅读与编辑，点击字号恢复默认大小。窗口位置、主题和字号等偏好保存在系统用户配置目录中。
 
 ## 快捷键
 
@@ -83,19 +87,29 @@ cd leaf-0.1.0-x86_64-unknown-linux-gnu
 ## 阅读与编辑
 
 - **Markdown 支持**　使用 [MD4C](https://github.com/mity/md4c) 解析 CommonMark、表格、任务列表、删除线、脚注和自动链接。支持代码高亮。原始 HTML 以文本显示，文档中的脚本不会执行。
-- **本地图片**　正文和表格都支持 `![说明](images/图.png)`，相对路径从当前文档所在目录解析。含空格的路径可写作 `![说明](<图 片.png>)`。
-- **网络图片**　默认离线。点击任一“点击加载本文网络图片”占位图后，Leaf 会在阅读到图片时向对应的 HTTP 或 HTTPS 服务器请求图片。请只在信任文档时开启。加载失败可点击重试。切换文件、重新打开或修改源码后重新排版时，需要再次点击。
-- **链接跳转**　点击本地 Markdown 或文本链接（如 `[说明](指南.md#安装)`）会启动新的 Leaf 进程。文档内的 `#标题` 和脚注仍在当前窗口定位。网页和邮件链接会启动独立的 `xdg-open` 进程，浏览器或邮件客户端可复用已有窗口。图片也可以作为链接，网络图片加载后再点击即可跳转。
 - **长文档**　按可见区域排版。切换模式时尽量保留位置、选区和撤销历史。超长段落可能影响折行和输入速度。具体测量见[测试报告](TESTING.md)。
 - **显示限制**　数学公式保留源码。图片单独成行，超过 64 MiB 或 6400 万像素的图片显示替代文字。复杂表格、嵌套列表、脚注和标题锚点的显示可能与浏览器不同。
 
-### 查看图片
+## 图片与链接
 
-在阅读模式中，点击 `[原始设定图](o.png)` 的文字或 `![原始设定图](o.png)` 显示的图片，都可以查看本地原图。左括号前加反斜杠会使链接变成普通文本。如果图片本身带链接，例如 `[![缩略图](small.png)](large.png)`，点击会打开外层链接指向的大图。
+正文和表格都可以放图片。相对路径以当前文档所在目录为起点。
 
-Linux 上优先通过 `xdg-open` 调用系统默认查看器。若启动失败或系统报告打开失败，Leaf 会在独立进程中尝试用 Qt 解码图片。支持的格式取决于系统关联和已安装的图片插件。点击已加载且没有外层链接的网络图片时，Leaf 直接显示缓存的预览，不再次下载，分辨率可能低于原图。
+| Markdown 写法 | 阅读时的行为 |
+| --- | --- |
+| `[原始设定图](o.png)` | 显示文字链接，点击查看原图 |
+| `[原始设定图]\(o.png)` | 反斜杠转义了左括号，显示为普通文字，无法点击 |
+| `![说明](<图片/示例 图.png>)` | 显示图片，点击查看原图。尖括号用于包含空格的路径 |
+| `[![缩略图](small.png)](large.png)` | 显示缩略图，点击打开外层链接指向的大图 |
+| `[安装说明](指南.md#安装)` | 在新的 Leaf 进程中打开另一份文档并定位到标题 |
+| `[回到开头](#leaf)` | 在当前文档内跳到对应标题。脚注也在当前窗口定位 |
+
+**本地图片**　Leaf 优先通过 `xdg-open` 调用系统默认图片查看器。如果启动失败或系统报告打开失败，Leaf 会在独立进程中尝试用 Qt 查看图片。支持的格式取决于系统关联和图片插件。
 
 Leaf 看图窗口只显示图片。用滚轮或 **+ / -** 缩放，拖动平移，双击在原始尺寸与适应窗口之间切换，按 **0** 恢复适应窗口，按 **Esc** 或 **Ctrl+W** 关闭。
+
+**网络图片**　默认不联网。对于信任的文档，点击任一网络图片占位图，即可允许 Leaf 在图片进入可见区域时加载。加载失败可点击重试。切换文件、重新打开或修改源码后再次进入阅读模式，需要重新允许。点击已加载的图片会打开外层链接。若没有外层链接，Leaf 会在独立窗口查看缓存预览，分辨率可能低于原图，不会再次下载。
+
+**网页与邮件**　Leaf 启动独立的 `xdg-open` 进程，把链接交给系统默认应用。浏览器或邮件客户端可能复用已有窗口。
 
 ## 文件与保存
 
@@ -132,6 +146,4 @@ mcpp pack --pkg-format single-file  # 单文件版
 
 ## 许可
 
-Leaf 采用 [MIT 许可证](LICENSE)。MD4C 的版权声明和许可条款见 [MD4C 许可证](resources/MD4C-LICENSE.md)。
-
-已发布的 v0.1.0 保留[该版本的许可证](https://github.com/Ximiaw/Leaf/blob/v0.1.0/LICENSE)，另附[第三方许可](https://github.com/Ximiaw/Leaf/releases/download/v0.1.0/leaf-0.1.0-licenses.tar.gz)和 [SHA-256 校验值](https://github.com/Ximiaw/Leaf/releases/download/v0.1.0/SHA256SUMS)。
+Leaf 采用 [MIT 许可证](LICENSE)。Markdown 解析器的许可见 [MD4C 许可证](resources/MD4C-LICENSE.md)。发行包所含依赖的版权声明和许可条款可在[第三方许可包](https://github.com/Ximiaw/Leaf/releases/download/v0.3.2/leaf-0.3.2-licenses.tar.gz)中查看。
