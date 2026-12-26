@@ -17,6 +17,7 @@ while IFS= read -r line; do
 done < "$here/leaf.desktop" > "$data/applications/leaf.desktop"
 if command -v update-desktop-database >/dev/null; then update-desktop-database "$data/applications"; fi
 if [ "${1:-}" = "--default" ]; then
+    mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}"
     xdg-mime default leaf.desktop text/markdown
     xdg-mime default leaf.desktop text/x-markdown
 fi
