@@ -1,6 +1,5 @@
 #include <QApplication>
-#include <QPlainTextEdit>
-#include <md4c.h>
+#include "editor.hpp"
 import std;
 
 int main(int argc, char** argv) {
@@ -10,7 +9,8 @@ int main(int argc, char** argv) {
         std::println("Leaf 0.1.0 • Qt {}", qVersion());
         return 0;
     }
-    QPlainTextEdit editor;
+    leaf::Editor editor;
+    editor.styleEditor(false, 17, false);
     editor.resize(940, 720);
     editor.show();
     return app.exec();

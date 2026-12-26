@@ -10,3 +10,7 @@ compat.md4c = { version = "0.6.0", features = ["html"] }
 
 [dev-dependencies]
 mcpplibs.mtest = "0.11.3"
+
+[build]
+# Avoid sharing RTTI between the system Qt (libstdc++) and LLVM's libc++.
+dialect_cxxflags = ["-fno-rtti"]
