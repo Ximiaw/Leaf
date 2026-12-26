@@ -25,6 +25,11 @@ class MarkdownColors final : public QSyntaxHighlighter {
         const int state = qMax(0, previousBlockState());
         setCurrentBlockState(state);
         if (line.isEmpty()) return;
+        // Ordinary prose has neither block markers at the start nor inline
+        // delimiters. Avoid three regex matches on each such paragraph.
+        if (!state && line.front().isLetter() && !line.contains('`') &&
+            !line.contains('[') && !line.contains('*') && !line.contains('_') &&
+            !line.contains('~')) return;
         auto boundary = fence.match(line);
         if (state || boundary.hasMatch()) {
             if (boundary.hasMatch()) {

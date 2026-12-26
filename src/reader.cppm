@@ -522,9 +522,12 @@ public:
             } while (start < n);
             plain += b.text;
         }
-        std::sort(sources.begin(), sources.end(), [this](int a, int b) {
+        auto bySource = [this](int a, int b) {
             return blocks[rows[a].block].source < blocks[rows[b].block].source;
-        });
+        };
+        // Footnote definitions can appear out of order.
+        if (!std::is_sorted(sources.cbegin(), sources.cend(), bySource))
+            std::stable_sort(sources.begin(), sources.end(), bySource);
         reflow(0);
     }
 
