@@ -2,7 +2,7 @@
 name        = "leaf"
 version     = "0.1.0"
 description = "A quiet native Markdown reader and source editor"
-license     = "Apache-2.0"
+license     = "MIT"
 requires    = [{ layer = "mcpp:c++-abi=libstdc++", visibility = "private" }]
 
 [dependencies]

@@ -116,4 +116,6 @@ mcpp pack --pkg-format single-file  # 单文件版
 
 ## 许可
 
-Leaf 使用 [Apache-2.0](LICENSE)，MD4C 使用 [MIT 许可](resources/MD4C-LICENSE.md)。发行版另附[第三方许可](https://github.com/Ximiaw/Leaf/releases/download/v0.1.0/leaf-0.1.0-licenses.tar.gz)和 [SHA-256 校验值](https://github.com/Ximiaw/Leaf/releases/download/v0.1.0/SHA256SUMS)。
+Leaf 采用 [MIT 许可证](LICENSE)。MD4C 的版权声明和许可条款见 [MD4C 许可证](resources/MD4C-LICENSE.md)。
+
+已发布的 v0.1.0 保留[该版本的许可证](https://github.com/Ximiaw/Leaf/blob/v0.1.0/LICENSE)，另附[第三方许可](https://github.com/Ximiaw/Leaf/releases/download/v0.1.0/leaf-0.1.0-licenses.tar.gz)和 [SHA-256 校验值](https://github.com/Ximiaw/Leaf/releases/download/v0.1.0/SHA256SUMS)。
